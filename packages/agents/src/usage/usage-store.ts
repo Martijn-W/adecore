@@ -93,7 +93,13 @@ export class UsageStore {
         const all: UsageRecord[] = [];
 
         for (const file of this.usage.values()) {
-            all.push(...file.records, ...file.tail);
+            for (const record of file.records) {
+                all.push(record);
+            }
+
+            for (const record of file.tail) {
+                all.push(record);
+            }
         }
 
         return foldByKey(all);

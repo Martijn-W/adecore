@@ -3,12 +3,14 @@ import { appendFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { aggregate } from './aggregate.ts';
+import { decodeHistory, encodeEntry, type HistoryEntry } from './history-file.ts';
 import { decodeIndex, encodeIndex, type UsageIndex } from './index-file.ts';
 import { PriceBook } from './pricing.ts';
 import { foldByKey, type UsageRecord } from './record.ts';
 import type { UsageRootPath } from './roots.ts';
 import { UsageScanner } from './scanner.ts';
 import { UsageService } from './usage-service.ts';
+import { UsageStore } from './usage-store.ts';
 
 const made: string[] = [];
 
@@ -91,6 +93,36 @@ async function legacyIndex(home: string, claude: string, roots: UsageRootPath[])
 }
 
 describe('the usage store', () => {
+    test('replaying interleaved appends folds repeated messages, keeps only the last tail and honors replacements', () => {
+        const line = (path: string, op: HistoryEntry['op'], entries: UsageRecord[], tail: UsageRecord[] = []) =>
+            encodeEntry({ path, op, usage: { provider: 'claude', records: entries, tail } });
+
+        const bytes = Buffer.from(
+            [
+                line('a', 'set', [record('one', 5)], [record('old', 1)]),
+                line('b', 'set', [record('old', 9)]),
+                line('a', 'add', [record('one', 8), record('two', 6)]),
+                line('b', 'add', [record('discarded', 10)]),
+                line('a', 'add', [record('one', 3)], [record('last', 7)]),
+                line('b', 'set', [record('fresh', 1)]),
+                'unfinished'
+            ].join('')
+        );
+
+        const { usage } = decodeHistory(bytes);
+
+        expect(usage.get('a')).toEqual({ provider: 'claude', records: [record('one', 8), record('two', 6)], tail: [record('last', 7)] });
+        expect(usage.get('b')).toEqual({ provider: 'claude', records: [record('fresh', 1)], tail: [] });
+    });
+
+    test('one large usage history does not exhaust the argument stack', () => {
+        const store = new UsageStore('unused');
+        const records = Array<UsageRecord>(1_000_000).fill(record('same', 8));
+        store.usage.set('large', { provider: 'claude', records, tail: [record('same', 9)] });
+
+        expect(store.records()).toEqual([record('same', 9)]);
+    });
+
     test('migrates an index once into history and scan state, with the same totals', async () => {
         const { home, usage, claude, roots } = await workspace();
         const index = await legacyIndex(home, claude, roots);

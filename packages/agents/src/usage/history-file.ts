@@ -97,11 +97,17 @@ function decodeEntry(text: string): HistoryEntry | null {
     return { path: line.p, op: line.op, usage: { provider, records, tail } };
 }
 
-/* Folds one line into what every path counted. */
-export function applyEntry(usage: Map<string, FileUsage>, entry: HistoryEntry): void {
+function previousUsage(usage: ReadonlyMap<string, FileUsage>, entry: HistoryEntry): FileUsage | undefined {
     const known = usage.get(entry.path);
 
-    if (entry.op === 'set' || known === undefined || known.provider !== entry.usage.provider) {
+    return entry.op === 'add' && known?.provider === entry.usage.provider ? known : undefined;
+}
+
+/* Folds one line into what every path counted. */
+export function applyEntry(usage: Map<string, FileUsage>, entry: HistoryEntry): void {
+    const known = previousUsage(usage, entry);
+
+    if (known === undefined) {
         usage.set(entry.path, entry.usage);
 
         return;
@@ -127,13 +133,37 @@ export function decodeHistory(bytes: Uint8Array): DecodedHistory {
     const lines = buffer.toString('utf8', 0, complete).split('\n');
     const usage = new Map<string, FileUsage>();
     const header = complete === 0 ? null : decodeHeader(lines[0]!);
+    const appended = new Set<string>();
 
     for (let i = header === null ? 0 : 1; i < lines.length; i++) {
         const entry = lines[i] === '' ? null : decodeEntry(lines[i]!);
 
-        if (entry !== null) {
-            applyEntry(usage, entry);
+        if (entry === null) {
+            continue;
         }
+
+        const known = previousUsage(usage, entry);
+
+        if (known === undefined) {
+            usage.set(entry.path, entry.usage);
+            appended.delete(entry.path);
+
+            continue;
+        }
+
+        // Nothing reads the intermediate counts during replay. Fold once per path instead of
+        // copying and folding a growing transcript again for every minute of its history.
+        for (const record of entry.usage.records) {
+            known.records.push(record);
+        }
+
+        known.tail = entry.usage.tail;
+        appended.add(entry.path);
+    }
+
+    for (const path of appended) {
+        const file = usage.get(path)!;
+        file.records = foldByKey(file.records);
     }
 
     return { header, usage, complete };
