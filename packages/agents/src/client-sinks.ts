@@ -3,7 +3,7 @@
  * connects again replaces the one before it.
  */
 export class ClientSinks<TEvent> {
-    private readonly sinks = new Map<string, (event: TEvent) => void>();
+    private readonly sinks = new Map<string, { sink: (event: TEvent) => void }>();
     private readonly onRelease: ((clientId: string) => void) | null;
 
     /* What else a client leaves behind, for the parts that keep more than a sink per client. */
@@ -12,11 +12,12 @@ export class ClientSinks<TEvent> {
     }
 
     subscribe(clientId: string, sink: (event: TEvent) => void): () => void {
-        this.sinks.set(clientId, sink);
+        const subscription = { sink };
+        this.sinks.set(clientId, subscription);
 
         return () => {
             // A client that subscribes again before it unsubscribes keeps its newer sink.
-            if (this.sinks.get(clientId) !== sink) {
+            if (this.sinks.get(clientId) !== subscription) {
                 return;
             }
 
@@ -26,13 +27,13 @@ export class ClientSinks<TEvent> {
     }
 
     emit(event: TEvent): void {
-        for (const sink of this.sinks.values()) {
+        for (const { sink } of this.sinks.values()) {
             sink(event);
         }
     }
 
     to(clientId: string, event: TEvent): void {
-        this.sinks.get(clientId)?.(event);
+        this.sinks.get(clientId)?.sink(event);
     }
 
     clientIds(): string[] {
@@ -42,16 +43,11 @@ export class ClientSinks<TEvent> {
 
 /* The clients of a part that hear its events only after they asked for them with `<area>.watch`. */
 export class WatchedSinks<TEvent> {
-    private readonly sinks = new ClientSinks<TEvent>();
+    private readonly sinks = new ClientSinks<TEvent>((clientId) => this.unwatch(clientId));
     private readonly watching = new Set<string>();
 
     subscribe(clientId: string, sink: (event: TEvent) => void): () => void {
-        const unsubscribe = this.sinks.subscribe(clientId, sink);
-
-        return () => {
-            this.watching.delete(clientId);
-            unsubscribe();
-        };
+        return this.sinks.subscribe(clientId, sink);
     }
 
     watch(clientId: string): void {
