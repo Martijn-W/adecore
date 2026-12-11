@@ -118,28 +118,31 @@ export class WebglSlots {
         this.bump(member, now);
 
         // A holder that climbs stays a holder; only a waiter can change who holds what.
-        if (member.holding || now - this.outputSwitchedAt < OUTPUT_SWITCH_INTERVAL_MS) {
+        if (member.holding || member.blocked || now - this.outputSwitchedAt < OUTPUT_SWITCH_INTERVAL_MS) {
             return nothing();
         }
 
-        const target = this.target();
+        // Other waiters may have outranked holders while they were busy. A full reconciliation
+        // would move several contexts on one write, rebuilding every affected terminal's atlas.
+        let oldest: [string, Member] | undefined;
 
-        const evictsBusyHolder = [...this.members].some(
-            ([other, entry]) => entry.holding && !target.has(other) && now - entry.activeAt < OUTPUT_SWITCH_INTERVAL_MS
-        );
+        for (const candidate of this.members) {
+            const [other, holder] = candidate;
 
-        // The waiter keeps its new rank; its next write tries again, and so does any request, focus or release.
-        if (evictsBusyHolder) {
+            if (holder.holding && other !== this.focusedId && (!oldest || holder.seq < oldest[1].seq)) {
+                oldest = candidate;
+            }
+        }
+
+        if (!oldest || now - oldest[1].activeAt < OUTPUT_SWITCH_INTERVAL_MS) {
             return nothing();
         }
 
-        const change = this.reconcile(target);
+        oldest[1].holding = false;
+        member.holding = true;
+        this.outputSwitchedAt = now;
 
-        if (change.granted.length > 0 || change.revoked.length > 0) {
-            this.outputSwitchedAt = now;
-        }
-
-        return change;
+        return { granted: [id], revoked: [oldest[0]] };
     }
 
     /* The browser reported a context loss. The slot frees up, and the terminal waits for a focus before it asks again. */

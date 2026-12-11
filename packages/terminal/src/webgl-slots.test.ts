@@ -149,6 +149,34 @@ describe('WebglSlots', () => {
         expect(slots.touch('b')).toEqual({ granted: ['b'], revoked: ['d'] });
     });
 
+    test('a write promotes only its own waiter when several have outranked busy holders', () => {
+        const clock = fakeClock();
+        const slots = new WebglSlots(2, clock.now);
+        requestAll(slots, ['a', 'b', 'c', 'd']);
+        slots.touch('a');
+        slots.touch('b');
+        clock.advance(OUTPUT_SWITCH_INTERVAL_MS);
+
+        expect(slots.touch('a')).toEqual({ granted: ['a'], revoked: ['c'] });
+        expect(slots.touch('b')).toEqual({ granted: [], revoked: [] });
+
+        clock.advance(OUTPUT_SWITCH_INTERVAL_MS);
+
+        expect(slots.touch('b')).toEqual({ granted: ['b'], revoked: ['d'] });
+    });
+
+    test('output from a blocked terminal cannot move a context on behalf of a waiter', () => {
+        const clock = fakeClock();
+        const slots = new WebglSlots(1, clock.now);
+        requestAll(slots, ['a', 'b', 'c']);
+        slots.lost('c');
+        slots.touch('a');
+        clock.advance(OUTPUT_SWITCH_INTERVAL_MS);
+
+        expect(slots.touch('c')).toEqual({ granted: [], revoked: [] });
+        expect(slots.holders()).toEqual(['b']);
+    });
+
     test('a waiter held back by output takes its slot on the next request', () => {
         const clock = fakeClock();
         const slots = new WebglSlots(2, clock.now);
