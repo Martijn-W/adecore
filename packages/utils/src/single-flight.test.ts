@@ -32,6 +32,30 @@ describe('SingleFlight', () => {
         expect(started).toBe(1);
     });
 
+    test('callbacks from the start of a run find the same flight', async () => {
+        const flights = new SingleFlight<string>();
+        let nested: Promise<string> | undefined;
+        const first = flights.run('a', async () => {
+            nested = flights.run('a', async () => 'duplicate');
+
+            return 'first';
+        });
+
+        expect(nested).toBe(first);
+        expect(await nested).toBe('first');
+    });
+
+    test('a synchronous failure rejects the shared promise and releases the key', async () => {
+        const flights = new SingleFlight<string>();
+        const first = flights.run('a', () => {
+            throw new Error('failed to start');
+        });
+
+        expect(flights.get('a')).toBe(first);
+        await expect(first).rejects.toThrow('failed to start');
+        expect(flights.has('a')).toBe(false);
+    });
+
     test('keys run apart, and a key that settled runs again', async () => {
         const flights = new SingleFlight<number>();
         let runs = 0;

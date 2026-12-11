@@ -33,12 +33,27 @@ export class SingleFlight<T> {
             return running;
         }
 
-        const flight = work().finally(() => {
+        // Starting the work can notify a subscriber that asks for this key again.
+        let resolve!: (value: Promise<T>) => void;
+        let reject!: (error: unknown) => void;
+        const flight = new Promise<T>((done, fail) => {
+            resolve = done;
+            reject = fail;
+        });
+        const clear = (): void => {
             if (this.flights.get(key) === flight) {
                 this.flights.delete(key);
             }
-        });
+        };
+
         this.flights.set(key, flight);
+        void flight.then(clear, clear);
+
+        try {
+            resolve(work());
+        } catch (error) {
+            reject(error);
+        }
 
         return flight;
     }
