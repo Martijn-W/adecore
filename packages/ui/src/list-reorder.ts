@@ -110,13 +110,8 @@ export function reorderLanding(from: number, slot: ReorderSlot): number {
 /** `list` with the item at `from` moved to `to`. */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
     const next = [...list];
-    const [item] = next.splice(from, 1);
-
-    if (item === undefined) {
-        return next;
-    }
-
-    next.splice(to, 0, item);
+    const moved = next.splice(from, 1);
+    next.splice(to, 0, ...moved);
 
     return next;
 }
@@ -124,12 +119,17 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 const sameSlot = (one: ReorderSlot | null, other: ReorderSlot | null): boolean =>
     one === null || other === null ? one === other : one.index === other.index && one.side === other.side;
 
-const boxesOf = (document: Document, list: string): ReorderBox[] =>
-    [...document.querySelectorAll<HTMLElement>(`[data-reorder-list="${CSS.escape(list)}"]`)].map((row) => {
+function rowsOf(document: Document, list: string): HTMLElement[] {
+    return [...document.querySelectorAll<HTMLElement>(`[data-reorder-list="${CSS.escape(list)}"]`)];
+}
+
+function boxesOf(document: Document, list: string): ReorderBox[] {
+    return rowsOf(document, list).map((row) => {
         const { top, bottom, left, right } = row.getBoundingClientRect();
 
         return { index: Number(row.dataset.reorderRow), top, bottom, left, right };
     });
+}
 
 /** Rows of one list that a person drags into another order, or moves with Alt+ArrowUp and Alt+ArrowDown. */
 export function useListReorder(options: ListReorderOptions): ListReorder {
@@ -137,11 +137,18 @@ export function useListReorder(options: ListReorderOptions): ListReorder {
     const list = useId();
     const [dragging, setDragging] = useState<number | null>(null);
     const [line, setLine] = useState<ReorderLine | null>(null);
-    const landing = useRef<{ from: number; slot: ReorderSlot | null } | null>(null);
+    const landing = useRef<{ from: number; slot: ReorderSlot | null; rows: HTMLElement[]; document: Document } | null>(null);
 
     const handlersOf = usePointerPress<number>({
-        start: (index) => {
-            landing.current = { from: index, slot: null };
+        start: (index, event) => {
+            const document = event.currentTarget.ownerDocument;
+            const rows = rowsOf(document, list);
+
+            if (!rows.some((row) => row.dataset.reorderRow === String(index) && row.contains(event.currentTarget))) {
+                return false;
+            }
+
+            landing.current = { from: index, slot: null, document, rows };
             setDragging(index);
 
             return true;
@@ -169,7 +176,14 @@ export function useListReorder(options: ListReorderOptions): ListReorder {
             setDragging(null);
             setLine(null);
 
-            if (drop && held !== null && held.slot !== null) {
+            if (!drop || held === null || held.slot === null) {
+                return;
+            }
+
+            // A refresh may have put a different row at the original index.
+            const rows = rowsOf(held.document, list);
+
+            if (rows.length === held.rows.length && rows.every((row, index) => row === held.rows[index])) {
                 options.onReorder(held.from, reorderLanding(held.from, held.slot));
             }
         }

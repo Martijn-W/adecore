@@ -28,10 +28,10 @@ describe('a list a person reorders', () => {
         );
     }
 
-    function List({ handle }: { handle: boolean }) {
-        const reorder = useListReorder({ count: ITEMS.length, handle, onReorder: (from, to) => moves.push([from, to]) });
+    function List({ handle, items = ITEMS }: { handle: boolean; items?: string[] }) {
+        const reorder = useListReorder({ count: items.length, handle, onReorder: (from, to) => moves.push([from, to]) });
 
-        return ITEMS.map((item, index) => <Row key={item} item={item} reorder={reorder} index={index} />);
+        return items.map((item, index) => <Row key={item} item={item} reorder={reorder} index={index} />);
     }
 
     function Mail() {
@@ -96,6 +96,26 @@ describe('a list a person reorders', () => {
 
         await send(pointer('pointerup', 50, 55), rows[0]!);
         expect(moves).toEqual([[0, 2]]);
+        expect(lines()).toEqual([null, null, null]);
+    });
+
+    test('does not move the replacement row when the list changes during a drag', async () => {
+        const { rows, send } = await mount();
+
+        await send(pointer('pointerdown', 50, 5), rows[0]!);
+        await send(pointer('pointermove', 50, 55), rows[0]!);
+
+        await act(async () =>
+            root.render(
+                <>
+                    <List handle={false} items={['Drafts', 'Inbox', 'Sent']} />
+                    <Mail />
+                </>
+            )
+        );
+        await send(pointer('pointerup', 50, 55), rows[0]!);
+
+        expect(moves).toEqual([]);
         expect(lines()).toEqual([null, null, null]);
     });
 

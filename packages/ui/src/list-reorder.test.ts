@@ -40,6 +40,11 @@ describe('reordering a list', () => {
         expect(reorderLanding(1, { index: 2, side: 'before' })).toBe(1);
     });
 
+    test('moves an undefined entry without removing it from the list', () => {
+        expect(moveItem(['start', undefined, 'end'], 1, 0)).toEqual([undefined, 'start', 'end']);
+        expect(moveItem(['start', 'end'], 4, 0)).toEqual(['start', 'end']);
+    });
+
     test('moves an item and leaves the list it was given alone', () => {
         const list = ['a', 'b', 'c'];
 
