@@ -199,10 +199,6 @@ export const createDatabaseHost = (options: DatabaseHostOptions): DatabaseHost =
         const run = running;
         await run.ready;
 
-        if (run.state === 'dead') {
-            throw new Failure('helper-exited', 'The helper exited.');
-        }
-
         return run;
     };
 
@@ -366,6 +362,12 @@ export const createDatabaseHost = (options: DatabaseHostOptions): DatabaseHost =
         assertActive(entry);
 
         const run = await ensureRunning();
+
+        // An exit only rejects requests already pending, so check again after the last await.
+        if (run.state === 'dead') {
+            throw new Failure('helper-exited', 'The helper exited.');
+        }
+
         assertActive(entry);
         assertSession(request, owner);
 

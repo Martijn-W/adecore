@@ -590,6 +590,22 @@ describe('authorize and tunnels', () => {
 });
 
 describe('the helper exits', () => {
+    test('does not send an open to a helper that exited while the ready promise settled', async () => {
+        const { host, helpers } = harness({ autoReady: false });
+        const opening = host.handle(open('r1'), 'a');
+        await Promise.resolve();
+        const helper = helpers[0]!;
+        helper.ready();
+
+        // Let the handshake finish, then exit before the waiting request resumes.
+        await Promise.resolve();
+        helper.exit();
+        await Promise.resolve();
+
+        expect(helper.written).toHaveLength(0);
+        expect(errorCode(await opening)).toBe('helper-exited');
+    });
+
     test('fails every pending request and forgets the sessions', async () => {
         const { host, helpers } = harness({ hold: ['rows'] });
         const session = sessionOf(await host.handle(open('r1'), 'a'));
