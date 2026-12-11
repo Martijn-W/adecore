@@ -39,6 +39,19 @@ describe('Content-Length framing', () => {
         expect(decoder.accept(frame.subarray(-1))).toEqual([hello]);
     });
 
+    it('lets the sender transfer a fully consumed frame or header before the next read', () => {
+        const decoder = new ContentLengthDecoder();
+        const frame = encodeMessage(hello);
+        const encoder = new TextEncoder();
+        const header = encoder.encode('Content-Length: 2\r\n\r\n');
+
+        expect(decoder.accept(frame)).toEqual([hello]);
+        structuredClone(frame.buffer, { transfer: [frame.buffer] });
+        expect(decoder.accept(header)).toEqual([]);
+        structuredClone(header.buffer, { transfer: [header.buffer] });
+        expect(decoder.accept(encoder.encode('{}'))).toEqual([{}]);
+    });
+
     it('counts the length in bytes, not characters', () => {
         const framed = new TextDecoder().decode(encodeMessage(hello));
         expect(framed.startsWith(`Content-Length: ${new TextEncoder().encode(JSON.stringify(hello)).length}\r\n\r\n`)).toBe(true);
