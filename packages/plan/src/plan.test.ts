@@ -445,6 +445,107 @@ describe('structure', () => {
         expect(apply(inherited, [{ op: 'edit', id: 'child', checks: 'person' }, protect], 'agent').ok).toBe(true);
     });
 
+    test('moving a remaining check cannot complete a person-only step', () => {
+        const done = step('reviewed', { state: 'done', by: 'person' });
+        const pending = step('pending');
+        const gate = step('gate', { steps: [done, pending] });
+        const plan = planOf([gate, step('other')], { checks: 'person' });
+
+        for (const move of [
+            { op: 'move', id: 'pending' },
+            { op: 'move', id: 'pending', after: 'other' },
+            { op: 'move', id: 'pending', under: 'other' },
+            { op: 'move', id: 'reviewed', under: 'other' }
+        ] as const) {
+            expect(codeOf(canApply(move, 'agent', plan))).toBe('person-only');
+            expect(codeOf(apply(plan, [move], 'agent'))).toBe('person-only');
+        }
+
+        expect(stepState(gate)).toBe('active');
+        expect(apply(plan, [{ op: 'move', id: 'reviewed', after: 'pending' }], 'agent').ok).toBe(true);
+        expect(apply(plan, [{ op: 'move', id: 'reviewed' }], 'agent').ok).toBe(true);
+        expect(apply(plan, [{ op: 'move', id: 'gate', after: 'other' }], 'agent').ok).toBe(true);
+    });
+
+    test('an open check may move within a person-only tree if no step finishes', () => {
+        const review = step('review', { steps: [step('signed', { by: 'person', state: 'done' })] });
+        const gate = step('gate', { steps: [review, step('pending')] });
+        const plan = planOf([gate], { checks: 'person' });
+        const moved = applied(apply(plan, [{ op: 'move', id: 'pending', under: 'review' }], 'agent'));
+
+        expect(stepState(stepIn(moved.plan, 'gate'))).toBe('active');
+        expect(stepState(stepIn(moved.plan, 'review'))).toBe('active');
+    });
+
+    test('older mixed trees cannot be completed by removing or setting the outstanding check', () => {
+        const gate = step('gate', {
+            checks: 'person',
+            steps: [step('review', { checks: 'person', by: 'person', state: 'warning' }), step('pending')]
+        });
+        const plan = planOf([gate]);
+
+        expect(codeOf(apply(plan, [{ op: 'remove', id: 'pending' }], 'agent'))).toBe('person-only');
+        expect(codeOf(apply(plan, [{ op: 'set', ids: ['pending'], state: 'done' }], 'agent'))).toBe('person-only');
+        expect(apply(plan, [{ op: 'set', ids: ['pending'], state: 'done' }], 'person').ok).toBe(true);
+    });
+
+    test('a change of checks cannot turn an agent mark into a person-only result', () => {
+        const mark: PlanOp = { op: 'set', ids: ['review'], state: 'done' };
+        const plan = planOf([step('review')]);
+
+        for (const protect of [
+            { op: 'edit', id: 'review', checks: 'person' },
+            { op: 'meta', checks: 'person' }
+        ] as const) {
+            const marked = applied(apply(plan, [mark], 'agent')).plan;
+            const reviewed = applied(apply(plan, [mark], 'person')).plan;
+
+            expect(codeOf(canApply(protect, 'agent', marked))).toBe('person-only');
+            expect(codeOf(apply(plan, [mark, protect], 'agent'))).toBe('person-only');
+            expect(apply(reviewed, [protect], 'agent').ok).toBe(true);
+            expect(stepIn(plan, 'review').state).toBeUndefined();
+        }
+
+        const explicit = planOf([step('review', { by: 'agent', state: 'done', checks: 'agent' })]);
+
+        expect(apply(explicit, [{ op: 'meta', checks: 'person' }], 'agent').ok).toBe(true);
+    });
+
+    test('a person-only review cannot inherit unverified marks from an older plan', () => {
+        for (const by of [undefined, 'agent'] as const) {
+            const checked = step('review', { checks: 'person', state: 'done', by });
+            const plan = planOf([step('gate', { steps: [checked] })]);
+
+            expect(codeOf(canApply({ op: 'edit', id: 'gate', checks: 'person' }, 'agent', plan))).toBe('person-only');
+            expect(codeOf(canApply({ op: 'meta', checks: 'person' }, 'agent', plan))).toBe('person-only');
+        }
+
+        // Reopening a step clears its author.
+        const reopened = planOf([step('review', { state: 'open' })]);
+        expect(canApply({ op: 'meta', checks: 'person' }, 'agent', reopened).ok).toBe(true);
+    });
+
+    test('draft refusals identify the title the author knows before an id is minted', () => {
+        const options = { id: 'release', now: NOW, mintId: counterMint() };
+        const step: PlanDraftStep = { type: 'step', title: 'Review release', checks: 'person' };
+
+        const invalid: PlanDraftStep[] = [
+            { ...step, state: 'done' },
+            { ...step, steps: [{ type: 'step', title: 'Deploy' }] }
+        ];
+
+        for (const item of invalid) {
+            const result = createPlan({ meta: { title: 'Test' }, items: [item] }, options);
+
+            expect(result.ok).toBe(false);
+
+            if (!result.ok) {
+                expect(result.message).toContain('Review release');
+                expect(result.message).not.toContain('m1');
+            }
+        }
+    });
+
     test('a person-only gate stays protected after its first child, including insertion after that child', () => {
         const original = planOf([step('gate', { checks: 'person' }), step('b')]);
         const expanded = applied(apply(original, [{ op: 'add', type: 'step', id: 'review', title: 'Review', under: 'gate', checks: 'person' }], 'agent')).plan;

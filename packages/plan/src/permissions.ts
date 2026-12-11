@@ -1,5 +1,16 @@
 import type { Plan, PlanActor, PlanChecks, PlanItem, PlanOp, PlanStep, PlanStepState } from './protocol.ts';
-import { allSteps, effectiveChecks, holdsPersonState, isParentStep, locateItem, missingItem, refuse, type PlanRefusal } from './tree.ts';
+import {
+    allSteps,
+    deriveState,
+    effectiveChecks,
+    holdsPersonState,
+    isParentStep,
+    locateItem,
+    missingItem,
+    refuse,
+    stepState,
+    type PlanRefusal
+} from './tree.ts';
 
 export type PlanVerdict = { ok: true } | PlanRefusal;
 
@@ -58,22 +69,73 @@ function mayState(plan: Plan, step: PlanStep, state: PlanStepState, actor: PlanA
     return ALLOWED;
 }
 
-function personOnlyChildren(parent: PlanStep): PlanRefusal {
-    return refuse('person-only', `Only a person checks "${parent.id}", so a sub-step under it is one a person checks too`);
+function personOnlyChildren(name: string): PlanRefusal {
+    return refuse('person-only', `Only a person checks "${name}", so a sub-step under it is one a person checks too`);
 }
 
-/* A parent's state comes from its descendants, including when a draft supplies the whole tree. */
-export function checkPersonSubsteps(plan: Plan, parent: PlanStep): PlanVerdict {
-    return someStep(parent.steps ?? [], (step) => effectiveChecks(plan, step) !== 'person') ? personOnlyChildren(parent) : ALLOWED;
+function hasUnverifiedState(step: PlanStep): boolean {
+    // Reopening a step clears its author. A recorded result still needs a person's mark.
+    return step.state !== undefined && step.by !== 'person' && (step.state !== 'open' || step.by === 'agent');
+}
+
+export function mayRequirePerson(plan: Plan, step: PlanStep, name = step.id): PlanVerdict {
+    if (someStep([step], hasUnverifiedState)) {
+        return refuse('person-only', `Only a person checks "${name}", so every mark on it and its sub-steps must come from a person`);
+    }
+
+    return someStep(step.steps ?? [], (child) => effectiveChecks(plan, child) !== 'person') ? personOnlyChildren(name) : ALLOWED;
+}
+
+interface ProgressChange {
+    states?: ReadonlyMap<string, PlanStepState>;
+    removed?: PlanStep;
+    destination?: PlanItem | null;
+}
+
+/*
+ * A move can finish a review by taking its last open step away, or by putting a checked
+ * step under an empty heading. Consider both ends together, so moving within the same
+ * review is fine when it stays open. Older plans may also have mixed checks under it.
+ */
+function mayChangeProgress(plan: Plan, change: ProgressChange): PlanVerdict {
+    const projected = (step: PlanStep): PlanStepState => {
+        const states = (step.steps ?? []).filter((child) => child !== change.removed).map(projected);
+
+        if (step === change.destination && change.removed) {
+            states.push(stepState(change.removed));
+        }
+
+        return states.length > 0 ? deriveState(states) : (change.states?.get(step.id) ?? step.state ?? 'open');
+    };
+
+    for (const step of allSteps(plan.items)) {
+        if (effectiveChecks(plan, step) !== 'person' || (!isParentStep(step) && step !== change.destination)) {
+            continue;
+        }
+
+        const next = projected(step);
+
+        if ((next === 'done' || next === 'warning') && next !== stepState(step)) {
+            return refuse('person-only', `Only a person can finish "${step.id}" through its sub-steps`);
+        }
+    }
+
+    return ALLOWED;
+}
+
+function parentOfPlacement(plan: Plan, op: Extract<PlanOp, { op: 'add' | 'move' }>): PlanItem | null {
+    if (op.under !== undefined) {
+        return locateItem(plan, op.under)?.item ?? null;
+    }
+
+    return op.after === undefined ? null : (locateItem(plan, op.after)?.parent ?? null);
 }
 
 /*
  * Adding under a leaf takes its state away, which may not happen to a state a person set. Its state
  * then follows from the sub-steps, so a step only a person checks takes only sub-steps a person checks.
  */
-function mayHoldChildren(plan: Plan, under: string | undefined, after: string | undefined, added: readonly PlanChecks[]): PlanVerdict {
-    const parent = under !== undefined ? locateItem(plan, under)?.item : after !== undefined ? locateItem(plan, after)?.parent : null;
-
+function mayHoldChildren(plan: Plan, parent: PlanItem | null, added: readonly PlanChecks[]): PlanVerdict {
     if (parent?.type !== 'step') {
         return ALLOWED;
     }
@@ -83,7 +145,7 @@ function mayHoldChildren(plan: Plan, under: string | undefined, after: string | 
     }
 
     if (effectiveChecks(plan, parent) === 'person' && added.some((checks) => checks !== 'person')) {
-        return personOnlyChildren(parent);
+        return personOnlyChildren(parent.id);
     }
 
     return ALLOWED;
@@ -125,7 +187,7 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
                 }
             }
 
-            return ALLOWED;
+            return actor === 'person' ? ALLOWED : mayChangeProgress(plan, { states: new Map(targets) });
         }
         case 'note': {
             const step = stepFor(plan, op.id, false);
@@ -148,7 +210,7 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
             return ALLOWED;
         }
         case 'add':
-            return mayHoldChildren(plan, op.under, op.after, op.type === 'step' ? [op.checks ?? plan.meta.checks] : []);
+            return mayHoldChildren(plan, parentOfPlacement(plan, op), op.type === 'step' ? [op.checks ?? plan.meta.checks] : []);
         case 'edit': {
             const location = locateItem(plan, op.id);
 
@@ -185,7 +247,7 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
                 return refuse('person-only', `Only a person checks "${op.id}", and that stays so`);
             }
 
-            return op.checks === 'person' ? checkPersonSubsteps(plan, item) : ALLOWED;
+            return op.checks === 'person' && effectiveChecks(plan, item) !== 'person' ? mayRequirePerson(plan, item) : ALLOWED;
         }
         case 'move': {
             const location = locateItem(plan, op.id);
@@ -194,12 +256,18 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
                 return missingItem(op.id);
             }
 
-            return mayHoldChildren(
+            const destination = parentOfPlacement(plan, op);
+            const verdict = mayHoldChildren(
                 plan,
-                op.under,
-                op.after,
+                destination,
                 allSteps([location.item]).map((step) => effectiveChecks(plan, step))
             );
+
+            if (!verdict.ok || location.item.type !== 'step' || location.parent === destination) {
+                return verdict;
+            }
+
+            return mayChangeProgress(plan, { removed: location.item, destination });
         }
         case 'remove': {
             const location = locateItem(plan, op.id);
@@ -216,7 +284,7 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
                 return refuse('person-only', `Only a person checks "${op.id}" or a step under it, so it stays`);
             }
 
-            return ALLOWED;
+            return location.item.type === 'step' ? mayChangeProgress(plan, { removed: location.item }) : ALLOWED;
         }
         case 'meta': {
             if (op.checks === 'person' && plan.meta.checks !== 'person') {
@@ -224,7 +292,7 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
 
                 for (const step of allSteps(plan.items)) {
                     if (step.checks === undefined && !step.unlocked) {
-                        const verdict = checkPersonSubsteps(next, step);
+                        const verdict = mayRequirePerson(next, step);
 
                         if (!verdict.ok) {
                             return verdict;
