@@ -1,4 +1,4 @@
-import type { ModelCatalogData, ModelCatalogProfile, ModelInfo, ModelOptionDescriptor, ModelSelection } from '@adecore/agent-contracts';
+import type { ModelCatalogData, ModelCatalogEntry, ModelCatalogProfile, ModelInfo, ModelOptionDescriptor, ModelSelection } from '@adecore/agent-contracts';
 import manifest from './claude-models.json' with { type: 'json' };
 
 // What a host builds a catalog from; one that is never replaced needs no date.
@@ -17,6 +17,19 @@ interface Adopted {
 
 function timeOf(data: ModelCatalogInput): number {
     return data.updatedAt === undefined ? 0 : Date.parse(data.updatedAt);
+}
+
+function modelsBySlug(data: ModelCatalogInput): Map<string, ModelCatalogEntry> {
+    const models = new Map<string, ModelCatalogEntry>();
+
+    for (const model of data.models) {
+        // Keep the first match, just as a lookup of a single slug does.
+        if (!models.has(model.slug)) {
+            models.set(model.slug, model);
+        }
+    }
+
+    return models;
 }
 
 function profileIn(data: ModelCatalogInput, slug: string): ModelCatalogProfile | undefined {
@@ -43,11 +56,12 @@ function compose(base: ModelCatalogInput, adopted: Adopted): ModelCatalogInput {
         return { ...profile, options: [...profile.options.filter((option) => !replaced.has(option.id)), ...own] };
     };
 
+    const knownModels = modelsBySlug(base);
     const fallback = profileIn(base, base.defaultModel) ?? { options: [], contextWindowTokens: {} };
     const profiles: Record<string, ModelCatalogProfile> = {};
 
     const models = adopted.models.map((model) => {
-        const known = base.models.find((entry) => entry.slug === model.slug);
+        const known = knownModels.get(model.slug);
         const knownProfile = known === undefined ? undefined : base.profiles[known.profile];
         const own = model.options === undefined ? '' : `:${model.slug}`;
 
@@ -123,6 +137,8 @@ export class ModelCatalog {
     }
 
     list(): ModelInfo[] {
+        const models = modelsBySlug(this.data);
+
         return this.data.models.map((model) => ({
             slug: model.slug,
             name: model.name,
@@ -130,7 +146,7 @@ export class ModelCatalog {
             ...(model.vendor === undefined ? {} : { vendor: model.vendor }),
             legacy: model.legacy === true,
             isDefault: model.slug === this.data.defaultModel,
-            options: this.profileOf(model.slug)?.options ?? [],
+            options: this.data.profiles[models.get(model.slug)!.profile]?.options ?? [],
             ...(model.minCliVersion === undefined ? {} : { minCliVersion: model.minCliVersion }),
             ...(model.tools === undefined ? {} : { tools: model.tools })
         }));

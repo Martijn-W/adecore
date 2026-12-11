@@ -21,6 +21,29 @@ describe('ModelCatalog', () => {
         expect(models.find((model) => model.slug === 'claude-haiku-4-5')?.legacy).toBe(true);
     });
 
+    test('listing and adopting a provider catalog read each slug a bounded number of times', () => {
+        let reads = 0;
+        const models = Array.from({ length: 256 }, (_, index) => ({
+            get slug() {
+                reads++;
+
+                return 'model-' + index;
+            },
+            name: 'Model ' + index,
+            profile: 'shared'
+        }));
+        const own = new ModelCatalog({ defaultModel: 'model-0', profiles: { shared: { options: [], contextWindowTokens: {} } }, models });
+
+        expect(own.list()).toHaveLength(models.length);
+        expect(reads).toBeLessThan(models.length * 8);
+
+        reads = 0;
+        own.adopt(models.toReversed(), 'model-0');
+
+        expect(own.list()[0]?.slug).toBe('model-255');
+        expect(reads).toBeLessThan(models.length * 12);
+    });
+
     test('a model carries who made it when the catalog says so, and nothing when it does not', () => {
         const own = new ModelCatalog({
             updatedAt: '2026-10-20T00:00:00.000Z',
