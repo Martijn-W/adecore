@@ -39,6 +39,19 @@ async function setup() {
 }
 
 describe('peek', () => {
+    test('closing drops the navigation targets of the old list', async () => {
+        const { language, editor } = await setup();
+        const start = { line: 0, character: 10 };
+        editor.setCaret(start);
+        await language.peek.open();
+        const id = language.popups.slot('peek').get()!.active;
+
+        language.peek.close();
+        language.peek.go(id);
+
+        expect(editor.getCaret()).toEqual(start);
+    });
+
     test('scrolls its row into view once the editor draws it, since the caret line may be at the bottom', async () => {
         const { language, editor, timers } = await setup();
         editor.setCaret({ line: 0, character: 10 });

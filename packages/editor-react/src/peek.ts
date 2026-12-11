@@ -186,6 +186,10 @@ export class PeekFeature {
             return;
         }
 
+        this.texts.clear();
+        this.targets.clear();
+        this.places.clear();
+        this.order = [];
         this.language.popups.slot('peek').set(null);
         this.language.editor.setWidgets([]);
         this.language.editor.focus();
