@@ -19,6 +19,33 @@ describe('createToastStore', () => {
 
     const ids = (): string[] => useToasts.getState().toasts.map((toast) => toast.id);
 
+    test('a timer from a cleared stack cannot notify the next screen', () => {
+        useToasts.getState().show({ id: 'old', title: 'Pushed', kind: 'success' });
+        useToasts.setState({ toasts: [] });
+        useToasts.getState().show({ id: 'new', title: 'Working', kind: 'progress' });
+        const current = useToasts.getState();
+
+        jest.advanceTimersByTime(SUCCESS_MS);
+
+        expect(useToasts.getState()).toBe(current);
+
+        current.dismiss('absent');
+
+        expect(useToasts.getState()).toBe(current);
+    });
+
+    test('replacing a held stack with its initial state releases new timers', () => {
+        const empty = useToasts.getState();
+
+        useToasts.getState().show({ id: 'old', title: 'Pushed', kind: 'success' });
+        useToasts.getState().hold();
+        useToasts.setState(empty, true);
+        useToasts.getState().show({ id: 'new', title: 'Pulled', kind: 'success' });
+        jest.advanceTimersByTime(SUCCESS_MS);
+
+        expect(ids()).toEqual([]);
+    });
+
     test('a success takes itself away', () => {
         useToasts.getState().show({ id: 'pushed', title: 'Pushed', kind: 'success' });
         jest.advanceTimersByTime(SUCCESS_MS + 1);

@@ -99,7 +99,7 @@ export const createToastStore = <T extends Toast = Toast>(options: ToastStoreOpt
     let counter = 0;
     let held = false;
 
-    return create<ToastStore<T>>((set, get) => {
+    const store = create<ToastStore<T>>((set, get) => {
         const stop = (id: string): void => {
             clearTimeout(timers.get(id));
             timers.delete(id);
@@ -178,16 +178,15 @@ export const createToastStore = <T extends Toast = Toast>(options: ToastStoreOpt
             },
             dismiss(id) {
                 stop(id);
-                const gone = get().toasts.find((entry) => entry.id === id);
-                const toasts = get().toasts.filter((entry) => entry.id !== id);
-                set({ toasts });
+                const { toasts } = get();
+                const gone = toasts.find((entry) => entry.id === id);
 
-                // An emptied stack has nothing under the pointer to leave, so no release would ever follow.
-                if (toasts.length === 0) {
-                    held = false;
+                if (gone === undefined) {
+                    return;
                 }
 
-                gone?.onClose?.();
+                set({ toasts: toasts.filter((entry) => entry.id !== id) });
+                gone.onClose?.();
             },
             hold() {
                 if (held) {
@@ -232,4 +231,21 @@ export const createToastStore = <T extends Toast = Toast>(options: ToastStoreOpt
             }
         };
     });
+
+    // Replacing the whole stack also removes the element that would release a hold.
+    store.subscribe(({ toasts }) => {
+        if (toasts.length !== 0) {
+            return;
+        }
+
+        held = false;
+
+        for (const timer of timers.values()) {
+            clearTimeout(timer);
+        }
+
+        timers.clear();
+    });
+
+    return store;
 };
