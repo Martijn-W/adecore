@@ -186,6 +186,34 @@ describe('a status without an attach', () => {
         expect(useChats.getState().statusByKey['local:chat-4']?.info).toEqual(info({ status: 'running', skills: ['review'] }));
     });
 
+    test('duplicate statuses and late page or metadata responses do not notify subscribers', () => {
+        const key = 'quiet:chat';
+        const store = useChats.getState();
+        store.reset(key, info(), []);
+        let notifications = 0;
+        const unsubscribe = useChats.subscribe(() => notifications++);
+        const page = { items: [], history: { start: 0, cursor: null } };
+
+        try {
+            store.status(key, info());
+            store.prepend(key, 'stale', page);
+            store.prepend('quiet:gone', 'stale', page);
+            store.bookmarks('quiet:gone', []);
+            store.visuals('quiet:gone', []);
+            store.suggestion('quiet:gone', null);
+            store.forget('quiet:gone');
+
+            expect(notifications).toBe(0);
+
+            store.status(key, info({ status: 'running' }));
+
+            expect(notifications).toBe(1);
+        } finally {
+            unsubscribe();
+            store.forget(key);
+        }
+    });
+
     test('the same info again changes nothing, so an attached thread is not redrawn for it', () => {
         useChats.setState({ byKey: { 'local:chat-3': { info: info(), items: {}, structure: {}, order: [] } } });
         const before = useChats.getState().byKey;

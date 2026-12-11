@@ -355,7 +355,7 @@ function withFields(store: ChatsStore, key: string, fields: Pick<ChatState, 'boo
     const current = store.byKey[key];
 
     if (!current) {
-        return {};
+        return store;
     }
 
     return { byKey: { ...store.byKey, [key]: { ...current, ...fields } } };
@@ -387,12 +387,12 @@ export const useChats = create<ChatsStore>((set) => ({
             const current = s.byKey[key];
 
             if (!current) {
-                return {};
+                return s;
             }
 
             const next = prependPage(current, cursor, page);
 
-            return next === current ? {} : { byKey: { ...s.byKey, [key]: next } };
+            return next === current ? s : { byKey: { ...s.byKey, [key]: next } };
         });
     },
     apply(key, event) {
@@ -438,7 +438,7 @@ export const useChats = create<ChatsStore>((set) => ({
 
             // An attached client already had this on `chat.event`; writing it again would redraw the thread.
             if (sameInfo(current.info, next)) {
-                return {};
+                return s;
             }
 
             return { byKey: { ...s.byKey, [key]: { ...current, info: next } }, statusByKey: withStatus(s.statusByKey, key, next) };
@@ -455,6 +455,10 @@ export const useChats = create<ChatsStore>((set) => ({
     },
     forget(key) {
         set((s) => {
+            if (!Object.hasOwn(s.byKey, key) && !Object.hasOwn(s.statusByKey, key)) {
+                return s;
+            }
+
             const next = { ...s.byKey };
             delete next[key];
             const statuses = { ...s.statusByKey };
