@@ -75,6 +75,21 @@ export interface WindowStateStorage {
     write(text: string): void;
 }
 
+// A failed save must not throw from a timer or an Electron listener. The next change writes the whole state again.
+export function saveWindowFile(storage: WindowStateStorage, kind: 'bounds' | 'session', file: object): void {
+    const text = `${JSON.stringify(file, null, 2)}\n`;
+
+    try {
+        storage.write(text);
+    } catch (error) {
+        if (!(error instanceof Error && 'code' in error && typeof error.code === 'string')) {
+            throw error;
+        }
+
+        console.warn(`Could not save the window ${kind} (${error.code})`);
+    }
+}
+
 /* Every write takes a temp name of its own, so one a hard kill left behind is never overwritten; the storage clears them before its first write. */
 const removeLeftoverTemps = (path: string): void => {
     const name = basename(path);
@@ -173,7 +188,7 @@ export const createWindowState = (options: WindowStateOptions) => {
             timer = null;
         }
 
-        options.storage.write(`${JSON.stringify({ version: FILE_VERSION, windows: Object.fromEntries(windows) }, null, 2)}\n`);
+        saveWindowFile(options.storage, 'bounds', { version: FILE_VERSION, windows: Object.fromEntries(windows) });
     };
 
     const schedule = (): void => {

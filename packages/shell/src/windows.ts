@@ -1,5 +1,5 @@
 import type { App, BrowserWindow, Rectangle, WebContents } from 'electron';
-import { reachableOn, type WindowSize, type WindowState, type WindowStateStorage } from './window-state.ts';
+import { reachableOn, saveWindowFile, type WindowSize, type WindowState, type WindowStateStorage } from './window-state.ts';
 
 /* The key a window that shows no project keeps its bounds under, such as a start screen. */
 const UNKEYED_STATE = 'start';
@@ -92,7 +92,9 @@ const parseSession = (text: string | null): SessionWindow[] => {
         });
 
         // A key belongs to one window, so a file that lists one twice keeps the last.
-        return windows.filter(({ key }, index) => key === null || windows.findLastIndex((other) => other.key === key) === index);
+        const last = new Map(windows.map(({ key }, index) => [key, index]));
+
+        return windows.filter(({ key }, index) => key === null || last.get(key) === index);
     } catch {
         return [];
     }
@@ -140,7 +142,7 @@ export const createWindows = (options: WindowsOptions) => {
         const keys = shown.map((entry) => entry?.key ?? null);
         const states = shown.map((entry) => entry?.state ?? null);
         const file = { version: SESSION_VERSION, windows: keys, ...(states.some((state) => state !== null) ? { states } : {}) };
-        options.session.write(`${JSON.stringify(file, null, 2)}\n`);
+        saveWindowFile(options.session, 'session', file);
     };
 
     const toFront = (id: number): void => {
@@ -289,7 +291,9 @@ export const createWindows = (options: WindowsOptions) => {
             guest.once('destroyed', () => guestOwners.delete(guest.id));
         });
 
-        writeSession();
+        if (origin !== 'session') {
+            writeSession();
+        }
 
         return window;
     };
@@ -312,6 +316,9 @@ export const createWindows = (options: WindowsOptions) => {
         for (const { key, state } of windows) {
             create(key, 'session', state);
         }
+
+        // A crash mid-restore must leave the entire previous session on disk.
+        writeSession();
     };
 
     const resume = (): void => {

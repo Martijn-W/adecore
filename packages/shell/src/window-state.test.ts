@@ -123,6 +123,29 @@ describe('createWindowState', () => {
         expect(last()).toEqual({ version: 1, windows: { main: { x: 20, y: 40, width: 1200, height: 800, maximized: false, fullScreen: false } } });
     });
 
+    test('a full disk during a delayed write or a close leaves the window usable and the next write recovers', () => {
+        const { windowState, timers, storage, last } = setup();
+        const { window, state, emit } = fakeWindow({ x: 10, y: 40, width: 1200, height: 800 });
+        const write = storage.write;
+
+        storage.write = () => {
+            throw Object.assign(new Error('Disk full'), { code: 'ENOSPC' });
+        };
+
+        windowState.track('main', window);
+        emit('move');
+        timers.fire();
+        expect(windowState.bounds('main')).toEqual(state.bounds);
+        emit('close');
+        expect(timers.pending()).toBe(false);
+
+        storage.write = write;
+        state.bounds.x = 80;
+        emit('move');
+        timers.fire();
+        expect(last().windows.main).toMatchObject({ x: 80 });
+    });
+
     test('keeps the normal bounds with the flag while maximized or in full screen', () => {
         const { windowState, timers, last } = setup();
         const { window, state, emit } = fakeWindow({ x: 10, y: 40, width: 1200, height: 800 });

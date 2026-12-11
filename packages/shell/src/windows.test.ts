@@ -211,6 +211,37 @@ describe('createWindows', () => {
         expect(session.keys()).toEqual([null]);
     });
 
+    test('a full disk cannot interrupt session restore and the next save includes every window', () => {
+        const { windows, created, session } = setup(sessionOf(['a', 'b']));
+        const write = session.storage.write;
+
+        session.storage.write = () => {
+            throw Object.assign(new Error('Disk full'), { code: 'ENOSPC' });
+        };
+
+        windows.restore();
+        expect(created.map(({ key }) => key)).toEqual(['a', 'b']);
+
+        session.storage.write = write;
+        windows.setState(created[0]!.fake.window, 'updated');
+        expect(session.keys()).toEqual(['a', 'b']);
+        expect(JSON.parse(session.storage.read()!).states).toEqual(['updated', null]);
+    });
+
+    test('restoring many windows only writes the complete session', () => {
+        const keys = Array.from({ length: 100 }, (_, index) => `window-${index}`);
+        const { windows, session } = setup(sessionOf(keys));
+        const writes: string[] = [];
+
+        session.storage.write = (text) => {
+            writes.push(text);
+        };
+
+        windows.restore();
+        expect(writes).toHaveLength(1);
+        expect(JSON.parse(writes[0]!).windows).toEqual(keys);
+    });
+
     test('a cold start opens the windows of the last session, the one in front last', () => {
         const { windows, created } = setup(sessionOf(['a', null, 'b']));
         windows.restore();
