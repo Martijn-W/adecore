@@ -105,6 +105,10 @@ describe('distinguishingFolders', () => {
         ]);
     });
 
+    test('repeated paths do not compete and a suffix can be the entire shorter path', () => {
+        expect(distinguishingFolders(['src/index.ts', 'pkg/src/index.ts', 'src/index.ts', 'lib/a.ts', 'lib/a.ts'])).toEqual(['src', 'pkg/src', 'src', '', '']);
+    });
+
     test('tells a file in the root from one in a folder', () => {
         expect(distinguishingFolders(['a.ts', 'src/a.ts'])).toEqual(['', 'src']);
     });

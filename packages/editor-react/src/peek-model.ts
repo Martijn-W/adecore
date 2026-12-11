@@ -149,28 +149,33 @@ export function highlightedLinesOf(html: string, count: number): string[] | null
  * as it takes; empty for a file whose name is its own.
  */
 export function distinguishingFolders(paths: readonly string[]): string[] {
-    const folders = paths.map((path) => path.split('/').slice(0, -1));
-    const names = paths.map((path) => path.slice(path.lastIndexOf('/') + 1));
+    // Count each suffix once per distinct file, even when it has many references.
+    const counts = new Map<string, number>();
 
-    return paths.map((path, index) => {
-        const same = paths.map((_, other) => other).filter((other) => names[other] === names[index] && paths[other] !== path);
+    for (const path of new Set(paths)) {
+        let start = path.length;
 
-        if (same.length === 0) {
+        while (start > 0) {
+            start = path.lastIndexOf('/', start - 1);
+            const suffix = path.slice(start + 1);
+            counts.set(suffix, (counts.get(suffix) ?? 0) + 1);
+        }
+    }
+
+    return paths.map((path) => {
+        const end = path.lastIndexOf('/');
+
+        if (end < 0) {
             return '';
         }
 
-        const rivals = [...new Set(same.map((other) => paths[other]!))].map((other) => folders[paths.indexOf(other)]!);
-        const mine = folders[index]!;
+        let start = end;
 
-        for (let depth = 1; depth <= mine.length; depth++) {
-            const tail = mine.slice(-depth).join('/');
-
-            if (rivals.every((rival) => rival.slice(-depth).join('/') !== tail)) {
-                return tail;
-            }
+        while (start >= 0 && (counts.get(path.slice(start + 1)) ?? 0) > 1) {
+            start = start === 0 ? -1 : path.lastIndexOf('/', start - 1);
         }
 
-        return mine.join('/');
+        return path.slice(start + 1, end);
     });
 }
 
