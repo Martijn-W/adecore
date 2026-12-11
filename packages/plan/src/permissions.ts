@@ -58,6 +58,15 @@ function mayState(plan: Plan, step: PlanStep, state: PlanStepState, actor: PlanA
     return ALLOWED;
 }
 
+function personOnlyChildren(parent: PlanStep): PlanRefusal {
+    return refuse('person-only', `Only a person checks "${parent.id}", so a sub-step under it is one a person checks too`);
+}
+
+/* A parent's state comes from its descendants, including when a draft supplies the whole tree. */
+export function checkPersonSubsteps(plan: Plan, parent: PlanStep): PlanVerdict {
+    return someStep(parent.steps ?? [], (step) => effectiveChecks(plan, step) !== 'person') ? personOnlyChildren(parent) : ALLOWED;
+}
+
 /*
  * Adding under a leaf takes its state away, which may not happen to a state a person set. Its state
  * then follows from the sub-steps, so a step only a person checks takes only sub-steps a person checks.
@@ -74,7 +83,7 @@ function mayHoldChildren(plan: Plan, under: string | undefined, after: string | 
     }
 
     if (effectiveChecks(plan, parent) === 'person' && added.some((checks) => checks !== 'person')) {
-        return refuse('person-only', `Only a person checks "${parent.id}", so a sub-step under it is one a person checks too`);
+        return personOnlyChildren(parent);
     }
 
     return ALLOWED;
@@ -176,7 +185,7 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
                 return refuse('person-only', `Only a person checks "${op.id}", and that stays so`);
             }
 
-            return ALLOWED;
+            return op.checks === 'person' ? checkPersonSubsteps(plan, item) : ALLOWED;
         }
         case 'move': {
             const location = locateItem(plan, op.id);
@@ -210,6 +219,20 @@ export function canApply(op: PlanOp, actor: PlanActor, plan: Plan): PlanVerdict 
             return ALLOWED;
         }
         case 'meta': {
+            if (op.checks === 'person' && plan.meta.checks !== 'person') {
+                const next = { ...plan, meta: { ...plan.meta, checks: op.checks } };
+
+                for (const step of allSteps(plan.items)) {
+                    if (step.checks === undefined && !step.unlocked) {
+                        const verdict = checkPersonSubsteps(next, step);
+
+                        if (!verdict.ok) {
+                            return verdict;
+                        }
+                    }
+                }
+            }
+
             if (
                 op.checks !== undefined &&
                 op.checks !== 'person' &&

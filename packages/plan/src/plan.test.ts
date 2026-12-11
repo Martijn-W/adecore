@@ -415,6 +415,36 @@ describe('structure', () => {
         expect(codeOf(apply(gated, [{ op: 'add', type: 'step', title: 'Sub', under: 'gate' }], 'agent'))).toBeUndefined();
     });
 
+    test('a new plan cannot prefill a person-only parent with steps the agent checks', () => {
+        const child: PlanDraftStep = { type: 'step', title: 'Review', state: 'done' };
+        const parent: PlanDraftStep = { type: 'step', title: 'Approve', checks: 'person', steps: [child] };
+        const draft: PlanDraft = { meta: { title: 'Release' }, items: [parent] };
+        const options = { id: 'release', now: NOW, mintId: counterMint() };
+
+        expect(codeOf(createPlan(draft, options))).toBe('person-only');
+
+        parent.steps = [{ type: 'step', title: 'Review', checks: 'agent' }];
+
+        expect(codeOf(createPlan(draft, { ...options, meta: { checks: 'person' } }))).toBe('person-only');
+
+        parent.steps = [{ type: 'step', title: 'Review' }];
+
+        expect(createPlan(draft, { ...options, meta: { checks: 'person' } }).ok).toBe(true);
+    });
+
+    test('changing a parent or the default to person checks accounts for existing children', () => {
+        const mixed = planOf([step('parent', { steps: [step('child', { checks: 'agent' })] })]);
+        const inherited = planOf([step('parent', { steps: [step('child')] })]);
+        const protect: PlanOp = { op: 'edit', id: 'parent', checks: 'person' };
+        const protectAll: PlanOp = { op: 'meta', checks: 'person' };
+
+        expect(codeOf(apply(mixed, [protect], 'agent'))).toBe('person-only');
+        expect(codeOf(apply(mixed, [protectAll], 'agent'))).toBe('person-only');
+        expect(codeOf(apply(inherited, [protect], 'agent'))).toBe('person-only');
+        expect(apply(inherited, [protectAll], 'agent').ok).toBe(true);
+        expect(apply(inherited, [{ op: 'edit', id: 'child', checks: 'person' }, protect], 'agent').ok).toBe(true);
+    });
+
     test('a person-only gate stays protected after its first child, including insertion after that child', () => {
         const original = planOf([step('gate', { checks: 'person' }), step('b')]);
         const expanded = applied(apply(original, [{ op: 'add', type: 'step', id: 'review', title: 'Review', under: 'gate', checks: 'person' }], 'agent')).plan;

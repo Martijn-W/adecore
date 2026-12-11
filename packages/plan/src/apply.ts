@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { canApply } from './permissions.ts';
+import { canApply, checkPersonSubsteps } from './permissions.ts';
 import {
     PlanChecksSchema,
     PlanItemIdSchema,
@@ -569,8 +569,18 @@ export function createPlan(draft: PlanDraft, options: PlanCreateOptions): PlanAp
     }
 
     for (const step of allSteps(checked.plan.items)) {
-        if (step.state !== undefined && effectiveChecks(checked.plan, step) === 'person') {
+        if (effectiveChecks(checked.plan, step) !== 'person') {
+            continue;
+        }
+
+        if (step.state !== undefined) {
             return refuse('person-only', `Only a person checks "${step.id}"`);
+        }
+
+        const verdict = checkPersonSubsteps(checked.plan, step);
+
+        if (!verdict.ok) {
+            return verdict;
         }
     }
 
