@@ -296,6 +296,24 @@ describe('a thread held from its newest page', () => {
         expect(waitingRequestsOf(state).map((item) => item.id)).toEqual(['q0']);
     });
 
+    test('keeps items named like inherited properties through paging and live updates', () => {
+        useChats.getState().reset(key, info(), newest, { history: { start: 2, cursor: 'g:2' }, pending: [question('__proto__', 'pending')] });
+        const state = useChats.getState().byKey[key]!;
+        useChats.getState().forget(key);
+
+        expect(waitingRequestsOf(state).map((item) => item.id)).toEqual(['__proto__']);
+
+        const first = user('constructor', 'First');
+        const page = { items: [first, question('__proto__', 'pending')], history: { start: 0, cursor: null } };
+        const full = prependPage(state, 'g:2', page);
+        const live = applyEvent(full, { type: 'item', item: user('toString', 'Last') });
+
+        expect(live.order).toEqual(['constructor', '__proto__', 'u3', 'u4', 'toString']);
+        expect(Object.values(live.items)).toContainEqual(first);
+        expect(Object.getPrototypeOf(live.items)).toBe(Object.prototype);
+        expect(Object.hasOwn(live.items, '__proto__')).toBe(true);
+    });
+
     test('an item from before the page is left out, unless it is a request that waits or stops waiting', () => {
         let state = held();
         state = applyEvent(state, { type: 'item', item: user('u1', 'edited'), historyIndex: 0 });
@@ -526,6 +544,32 @@ describe('chat replay publication', () => {
             expect(published).toBe(2);
         } finally {
             stop();
+            sink.forget('chat');
+        }
+    });
+
+    test('appends new rows once in arrival order, including after a reset', () => {
+        const key = 'append-replay';
+        const sink = chatSink(() => key);
+        sink.reset('chat', info(), [user('old', 'Previous history')]);
+        const previous = useChats.getState().byKey[key]!;
+        const events = Array.from({ length: 1000 }, (_, i) => ({ type: 'item' as const, item: user(String(i), 'First') }));
+
+        try {
+            sink.replay!('chat', [
+                { type: 'item', item: user('discarded', 'Before reset') },
+                { type: 'reset', info: info(), items: [user('start', 'After reset')] },
+                ...events,
+                { type: 'item', item: user('__proto__', 'New row') },
+                { type: 'item', item: user('0', 'Updated') }
+            ]);
+
+            const next = useChats.getState().byKey[key]!;
+
+            expect(next.order).toEqual(['start', ...events.map(({ item }) => item.id), '__proto__']);
+            expect(next.items['0']).toEqual(user('0', 'Updated'));
+            expect(previous.order).toEqual(['old']);
+        } finally {
             sink.forget('chat');
         }
     });

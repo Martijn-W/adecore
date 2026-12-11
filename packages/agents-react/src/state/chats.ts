@@ -79,6 +79,11 @@ export function waitsOnTheHost(item: ChatUnknownItem): boolean {
     return (item.raw.kind === 'approval' && item.raw.decision === 'pending') || (item.raw.kind === 'question' && item.raw.state === 'pending');
 }
 
+function defineItem(items: ChatState['items'], item: ChatThreadItem): void {
+    // Item ids may be __proto__, so this must define an own data property.
+    Object.defineProperty(items, item.id, { value: item, enumerable: true, configurable: true, writable: true });
+}
+
 function stateOf(info: ChatThreadInfo, items: ChatThreadItem[], page?: ChatPage): ChatState {
     const byId = Object.fromEntries(items.map((item) => [item.id, item]));
     const order = items.map((item) => item.id);
@@ -87,12 +92,12 @@ function stateOf(info: ChatThreadInfo, items: ChatThreadItem[], page?: ChatPage)
         return { info, items: byId, structure: byId, order };
     }
 
-    const before = page.pending.filter((item) => !(item.id in byId));
-    const subagents = (page.subagents ?? []).filter((item) => !(item.id in byId));
-    const workflows = (page.workflows ?? []).filter((item) => !(item.id in byId) && !before.some((request) => request.id === item.id));
+    const before = page.pending.filter((item) => !Object.hasOwn(byId, item.id));
+    const subagents = (page.subagents ?? []).filter((item) => !Object.hasOwn(byId, item.id));
+    const workflows = (page.workflows ?? []).filter((item) => !Object.hasOwn(byId, item.id) && !before.some((request) => request.id === item.id));
 
     for (const item of [...before, ...subagents, ...workflows]) {
-        byId[item.id] = item;
+        defineItem(byId, item);
     }
 
     return {
@@ -104,7 +109,7 @@ function stateOf(info: ChatThreadInfo, items: ChatThreadItem[], page?: ChatPage)
         waitingBefore: before.map((item) => item.id),
         subagentsBefore: subagents.map((item) => item.id),
         workflowsBefore: workflows.map((item) => item.id),
-        outlineBefore: (page.outline ?? []).filter((item) => !(item.id in byId))
+        outlineBefore: (page.outline ?? []).filter((item) => !Object.hasOwn(byId, item.id))
     };
 }
 
@@ -153,7 +158,9 @@ export function prependPage(state: ChatState, cursor: string, page: Tolerant<Cha
 
     for (const item of older) {
         // A request from before the page that this client already holds came in live, which is never older than the page.
-        items[item.id] = state.items[item.id] ?? item;
+        if (!Object.hasOwn(items, item.id)) {
+            defineItem(items, item);
+        }
     }
 
     const order = [...olderIds, ...state.order];
@@ -262,29 +269,41 @@ function replayEvents(state: ChatState, events: readonly ChatThreadEvent[]): Cha
             draft = { ...current.items };
         }
 
-        // Item ids may be __proto__, so this must define an own data property.
-        Object.defineProperty(draft, item.id, { value: item, enumerable: true, configurable: true, writable: true });
+        defineItem(draft, item);
 
         return structural ? { ...current, items: draft, structure: draft } : { ...current, items: draft };
     };
 
+    let orderDraft: string[] | undefined;
+
+    const append = (order: string[], id: string): string[] => {
+        // A reset replaces the order halfway through a batch.
+        if (orderDraft !== order) {
+            orderDraft = [...order];
+        }
+
+        orderDraft.push(id);
+
+        return orderDraft;
+    };
+
     for (const event of events) {
-        state = applyUpdate(state, event, write);
+        state = applyUpdate(state, event, write, append);
     }
 
     return state;
 }
 
-function applyUpdate(state: ChatState, event: ChatThreadEvent, write: ItemWriter): ChatState {
+function applyUpdate(state: ChatState, event: ChatThreadEvent, write: ItemWriter, append = (order: string[], id: string) => [...order, id]): ChatState {
     switch (event.type) {
         case 'item': {
             if (isBeforePage(state, event.historyIndex)) {
                 return withEarlierItem(state, event.item, write);
             }
 
-            const known = event.item.id in state.items;
+            const known = Object.hasOwn(state.items, event.item.id);
 
-            return { ...write(state, event.item), order: known ? state.order : [...state.order, event.item.id] };
+            return { ...write(state, event.item), order: known ? state.order : append(state.order, event.item.id) };
         }
         case 'delta': {
             const item = state.items[event.itemId];
@@ -292,7 +311,7 @@ function applyUpdate(state: ChatState, event: ChatThreadEvent, write: ItemWriter
             if (event.uiQueries && item?.kind === 'assistant') {
                 // The text first, as the daemon's thread applies it, then the metadata on what it grew into.
                 const { uiQueries, ...text } = event;
-                const grown = event.text === '' ? state : applyUpdate(state, text, write);
+                const grown = event.text === '' ? state : applyUpdate(state, text, write, append);
                 const reply = grown.items[event.itemId] ?? item;
 
                 return write(grown, { ...reply, uiQueries } as ChatThreadItem, false);
