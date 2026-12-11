@@ -29,7 +29,7 @@ function text(id: string, value: string, x: number, y: number): DrawingElement {
     };
 }
 
-function line(id: string, from: [number, number], to: [number, number], head = true): DrawingElement {
+function line(id: string, from: [number, number], to: [number, number], head = true): Extract<DrawingElement, { kind: 'line' }> {
     return {
         kind: 'line',
         id,
@@ -280,6 +280,26 @@ describe('readingOrder', () => {
         const target = text('target', 'Target', 300, 70);
 
         expect(readingOrder([box, source, target, line('arrow', [100, -70], [340, 82])])).toEqual(['Source', 'Target', 'Source -> Target']);
+    });
+
+    test('a rotated arrow connects its visible endpoints in the direction of its head', () => {
+        const arrow = { ...line('link', [0, 100], [200, 100]), angle: Math.PI / 2 };
+        const labels = [text('top', 'Top', 60, -12), text('bottom', 'Bottom', 60, 188)];
+
+        expect(readingOrder([...labels, arrow])).toEqual(['Top', 'Bottom', 'Top -> Bottom']);
+        expect(readingOrder([...labels, { ...arrow, arrowStart: true, arrowEnd: false }]).at(-1)).toBe('Bottom -> Top');
+    });
+
+    test('an empty text does not hide a label inside a box', () => {
+        const elements = [
+            rect('box'),
+            text('empty', '  ', 10, 10),
+            text('title', 'Start', 0, 20),
+            text('target', 'End', 300, 20),
+            line('arrow', [100, 30], [300, 30])
+        ];
+
+        expect(readingOrder(elements)).toEqual(['Start', 'End', 'Start -> End']);
     });
 
     test('a line without a head is not a connection', () => {

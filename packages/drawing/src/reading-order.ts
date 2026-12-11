@@ -1,5 +1,5 @@
-import { centerOf, type Point } from '@adecore/utils/geometry';
-import { absolutePoints, boundsOf, hitsElement } from './geometry.ts';
+import { centerOf, rotatePoint, type Point } from '@adecore/utils/geometry';
+import { hitsElement } from './geometry.ts';
 import type { DrawingElement } from './protocol.ts';
 
 /* Two texts within this many units of each other are on the same line and read left to right. */
@@ -20,17 +20,29 @@ function hitsLabel(element: DrawingElement, point: Point, tolerance: number): bo
     return hitsElement({ ...element, fill: 'solid' }, point, tolerance);
 }
 
+interface LabelCandidate {
+    element: DrawingElement;
+    center: Point;
+    label?: string | null;
+}
+
+function candidatesOf(elements: readonly DrawingElement[]): LabelCandidate[] {
+    return elements.filter((element) => element.kind !== 'line' && element.kind !== 'freehand').map((element) => ({ element, center: centerOf(element) }));
+}
+
 /* A shape says what it is by the text inside it, which is how a box on a diagram is named. */
-function labelInside(element: DrawingElement, elements: readonly DrawingElement[]): string | null {
-    for (const candidate of elements) {
-        if (candidate.kind !== 'text' || candidate.id === element.id) {
+function labelInside(element: DrawingElement, candidates: readonly LabelCandidate[]): string | null {
+    for (const candidate of candidates) {
+        if (candidate.element.kind !== 'text' || candidate.element.id === element.id) {
             continue;
         }
 
-        const center = centerOf(boundsOf(candidate));
+        if (hitsLabel(element, candidate.center, 0)) {
+            const label = labelOf(candidate.element);
 
-        if (hitsLabel(element, center, 0)) {
-            return labelOf(candidate);
+            if (label) {
+                return label;
+            }
         }
     }
 
@@ -38,15 +50,16 @@ function labelInside(element: DrawingElement, elements: readonly DrawingElement[
 }
 
 /* What an arrow points at: the text at that end, or the shape there and the text it holds. */
-function labelAt(point: Point, elements: readonly DrawingElement[], arrowId: string): string | null {
+function labelAt(point: Point, candidates: readonly LabelCandidate[], arrowId: string): string | null {
     let best: { label: string; distance: number } | null = null;
 
-    for (const element of elements) {
-        if (element.id === arrowId || element.kind === 'line' || element.kind === 'freehand') {
+    for (const candidate of candidates) {
+        const { element, center } = candidate;
+
+        if (element.id === arrowId) {
             continue;
         }
 
-        const center = centerOf(boundsOf(element));
         const dx = center.x - point.x;
         const dy = center.y - point.y;
         const beyondReach = Math.abs(dx) > LABEL_REACH || Math.abs(dy) > LABEL_REACH;
@@ -61,10 +74,13 @@ function labelAt(point: Point, elements: readonly DrawingElement[], arrowId: str
             continue;
         }
 
-        const label = labelOf(element) ?? labelInside(element, elements);
+        // Many arrows can meet the same box. A missing label is also worth remembering.
+        if (candidate.label === undefined) {
+            candidate.label = labelOf(element) ?? labelInside(element, candidates);
+        }
 
-        if (label && (!best || distance < best.distance)) {
-            best = { label, distance };
+        if (candidate.label && (!best || distance < best.distance)) {
+            best = { label: candidate.label, distance };
         }
     }
 
@@ -93,15 +109,18 @@ export function readingOrder(elements: readonly DrawingElement[]): string[] {
     const texts = rows.flatMap((row) => row.sort((left, right) => left.x - right.x || left.y - right.y)).map((element) => labelOf(element)!);
 
     const arrows: string[] = [];
+    let candidates: LabelCandidate[] | undefined;
 
     for (const element of elements) {
         if (element.kind !== 'line' || (!element.arrowEnd && !element.arrowStart)) {
             continue;
         }
 
-        const points = absolutePoints(element);
-        const from = labelAt(points[0]!, elements, element.id);
-        const to = labelAt(points.at(-1)!, elements, element.id);
+        candidates ??= candidatesOf(elements);
+        const center = centerOf(element);
+        const endpoint = ([x, y]: [number, number]) => rotatePoint({ x: element.x + x, y: element.y + y }, center, element.angle ?? 0);
+        const from = labelAt(endpoint(element.points[0]!), candidates, element.id);
+        const to = labelAt(endpoint(element.points.at(-1)!), candidates, element.id);
 
         if (!from || !to || from === to) {
             continue;
