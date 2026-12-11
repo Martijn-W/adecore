@@ -668,6 +668,20 @@ describe('release', () => {
         expect((await other).ok).toBe(true);
     });
 
+    test('a new connection can reuse an id while the old request still awaits authorization', async () => {
+        const first = Promise.withResolvers<boolean>();
+        let checks = 0;
+        const { host, helpers } = harness({ authorize: () => (++checks === 1 ? first.promise : true) });
+        const previous = host.handle(open('r1'), 'a');
+        await host.release('a');
+        const current = await host.handle(open('r1'), 'a');
+        first.resolve(true);
+
+        expect(errorCode(await previous)).toBe('cancelled');
+        expect(current.ok).toBe(true);
+        expect(helpers[0]!.methods()).toEqual(['open']);
+    });
+
     test('closes a session whose open was still running', async () => {
         const { host, helpers } = harness({ hold: ['open'] });
         const opening = host.handle(open('r1'), 'a');

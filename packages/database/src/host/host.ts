@@ -425,7 +425,11 @@ export const createDatabaseHost = (options: DatabaseHostOptions): DatabaseHost =
         const run = liveRun();
         const closing: Promise<unknown>[] = [];
 
-        for (const entry of inflight.get(owner)?.values() ?? []) {
+        // A reloaded window can reuse its request ids before the old helper replies.
+        const entries = inflight.get(owner);
+        inflight.delete(owner);
+
+        for (const entry of entries?.values() ?? []) {
             entry.cancelled = true;
             entry.released = true;
 
