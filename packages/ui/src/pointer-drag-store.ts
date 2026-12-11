@@ -33,7 +33,19 @@ export function createPointerDragStore(): PointerDragStore {
     const listeners = new Set<() => void>();
     let current: PointerDragState | null = null;
 
-    const targetOf = (element: Element, kind: string): DropRegistration | undefined => [...(targets.get(element) ?? [])].find((target) => target.kind === kind);
+    const targetOf = (element: Element, kind: string): DropRegistration | undefined => {
+        const registered = targets.get(element);
+
+        if (registered) {
+            for (const target of registered) {
+                if (target.kind === kind) {
+                    return target;
+                }
+            }
+        }
+
+        return undefined;
+    };
 
     return {
         snapshot: () => current,
@@ -73,7 +85,14 @@ export function createPointerDragStore(): PointerDragStore {
 
             return null;
         },
-        drop: (element, kind, payload) => targetOf(element, kind)?.drop(payload)
+        drop: (element, kind, payload) => {
+            // A row can change under a stationary pointer.
+            const target = targetOf(element, kind);
+
+            if (target?.accepts(payload)) {
+                target.drop(payload);
+            }
+        }
     };
 }
 

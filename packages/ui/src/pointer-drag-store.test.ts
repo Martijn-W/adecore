@@ -51,6 +51,21 @@ describe('the targets of pointer drags', () => {
         expect(store.targetFrom(row, 'rows', 'mail')).toBe(row);
     });
 
+    test('checks the current target again when the pointer is released', () => {
+        const store = createPointerDragStore();
+        const row = node();
+        const drops: unknown[] = [];
+        const unregister = store.register(row, target('threads', true, drops));
+
+        expect(store.targetFrom(row, 'threads', 'mail')).toBe(row);
+
+        unregister();
+        store.register(row, target('threads', false, drops));
+        store.drop(row, 'threads', 'mail');
+
+        expect(drops).toEqual([]);
+    });
+
     test('tells its listeners each time the drag changes', () => {
         const store = createPointerDragStore();
         let heard = 0;

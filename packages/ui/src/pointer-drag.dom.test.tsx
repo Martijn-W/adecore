@@ -162,9 +162,31 @@ describe('a pointer drag onto a drop target', () => {
         expect(dropped).toEqual([]);
     });
 
+    test('a second pointer cannot replace or cancel an active drag', async () => {
+        const { send } = await mount();
+
+        await send(pointer('pointerdown'));
+        await send(pointer('pointermove', 20, 10));
+
+        for (const type of ['pointerdown', 'pointercancel', 'lostpointercapture']) {
+            await send(Object.assign(pointer(type), { pointerId: 2 }));
+        }
+
+        await send(pointer('pointerup', 20, 10));
+
+        expect(document.querySelector('.preview')).toBeNull();
+        expect(dropped).toEqual([{ title: 'Invoice' }]);
+    });
+
     test('says when the pointer leaves the window, and whether it is still held out there', async () => {
         const left: (() => boolean)[] = [];
-        const { send } = await mount({ onLeaveWindow: (_, held) => left.push(held) });
+        const heldAtExit: boolean[] = [];
+        const { send } = await mount({
+            onLeaveWindow: (_, held) => {
+                heldAtExit.push(held());
+                left.push(held);
+            }
+        });
 
         await send(pointer('pointerdown'));
         await send(pointer('pointermove', 20, 10));
@@ -178,6 +200,8 @@ describe('a pointer drag onto a drop target', () => {
 
         await send(pointer('pointermove', -5, 10));
         expect(left).toHaveLength(2);
+        expect(heldAtExit).toEqual([true, true]);
+        expect(left[0]?.()).toBe(false);
 
         await send(pointer('pointerup', -5, 10));
         expect(left[1]?.()).toBe(false);

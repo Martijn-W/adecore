@@ -20,7 +20,7 @@ export type PointerDragHandlers = PointerPressHandlers;
 
 interface Drag<T> {
     readonly payload: T;
-    outside: boolean;
+    heldOutside: (() => boolean) | null;
 }
 
 const outsideWindow = (x: number, y: number): boolean => x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight;
@@ -37,7 +37,7 @@ export function usePointerDrag<T>(options: PointerDragOptions<T>): PointerDragHa
                 return false;
             }
 
-            drag.current = { payload, outside: false };
+            drag.current = { payload, heldOutside: null };
 
             return true;
         },
@@ -60,11 +60,14 @@ export function usePointerDrag<T>(options: PointerDragOptions<T>): PointerDragHa
                 over: outside ? null : store.targetFrom(document.elementFromPoint(event.clientX, event.clientY), kind, dragged.payload)
             });
 
-            if (outside && !dragged.outside) {
-                onLeaveWindow?.(dragged.payload, () => drag.current === dragged && dragged.outside);
+            if (!outside) {
+                dragged.heldOutside = null;
+            } else if (dragged.heldOutside === null) {
+                // A late handoff must not claim a later exit from the window.
+                const held = (): boolean => drag.current === dragged && dragged.heldOutside === held;
+                dragged.heldOutside = held;
+                onLeaveWindow?.(dragged.payload, held);
             }
-
-            dragged.outside = outside;
         },
         end: (drop) => {
             const ended = drag.current;

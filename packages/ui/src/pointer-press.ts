@@ -11,8 +11,8 @@ export interface PointerPressHandlers {
     onPointerDown(event: PointerEvent<HTMLElement>): void;
     onPointerMove(event: PointerEvent<HTMLElement>): void;
     onPointerUp(event: PointerEvent<HTMLElement>): void;
-    onPointerCancel(): void;
-    onLostPointerCapture(): void;
+    onPointerCancel(event?: PointerEvent<HTMLElement>): void;
+    onLostPointerCapture(event?: PointerEvent<HTMLElement>): void;
 
     /** Swallows the click a drag ends with, so a drop does not also pick the element. */
     onClickCapture(event: MouseEvent<HTMLElement>): void;
@@ -94,10 +94,16 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
         []
     );
 
+    const cancel = (event?: PointerEvent<HTMLElement>): void => {
+        if (event === undefined || press.current?.pointerId === event.pointerId) {
+            end(false);
+        }
+    };
+
     return (key) => ({
         onPointerDown: (event) => {
             // A Ctrl-press on the Mac opens the context menu.
-            if (event.button !== 0 || event.ctrlKey) {
+            if (event.button !== 0 || event.ctrlKey || press.current?.dragging) {
                 return;
             }
 
@@ -135,8 +141,8 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
                 end(true);
             }
         },
-        onPointerCancel: () => end(false),
-        onLostPointerCapture: () => end(false),
+        onPointerCancel: cancel,
+        onLostPointerCapture: cancel,
         onClickCapture: (event) => {
             // A click without a pointer, from Enter or Space, is the person's own.
             if (swallowClick.current && event.detail !== 0) {
