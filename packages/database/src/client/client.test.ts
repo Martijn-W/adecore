@@ -676,6 +676,60 @@ describe('closing', () => {
         expect(methods()).toContain('close');
     });
 
+    test('closing a pending open never sends its queued query or closes a later open', async () => {
+        const first = Promise.withResolvers<DatabaseResponse>();
+        const { transport, calls, methods } = scripted((request, sent) => (request.method === 'open' && sent.length === 1 ? first.promise : undefined));
+        const client = createDatabaseClient(transport);
+        const session = client.session(connection);
+        const pending = caught(session.schemas());
+        const closing = session.close();
+        const current = session.tables('main');
+        first.resolve(ok(calls[0]!.id, { session: 'previous', server: SERVER }));
+        await closing;
+        await current;
+
+        expect((await pending).code).toBe('cancelled');
+        expect(methods().filter((method) => method === 'open')).toHaveLength(2);
+        expect(methods()).not.toContain('schemas');
+        expect(calls.find((call) => call.method === 'tables')?.params).toMatchObject({ session: 's1' });
+
+        await client.dispose();
+
+        expect(calls.filter((call) => call.method === 'close').map((call) => call.params)).toEqual([{ session: 'previous' }, { session: 's1' }]);
+    });
+
+    test('a late read failure cannot reopen a channel after disconnect', async () => {
+        const late = Promise.withResolvers<DatabaseResponse>();
+        const sent = Promise.withResolvers<string>();
+
+        const { transport, methods } = scripted((request) => {
+            if (request.method === 'schemas') {
+                sent.resolve(request.id);
+
+                return late.promise;
+            }
+
+            return undefined;
+        });
+
+        const client = createDatabaseClient(transport);
+        const pending = caught(client.session(connection).schemas());
+        const id = await sent.promise;
+        await client.disconnect(connection.id);
+        late.resolve(err(id, 'unknown-session'));
+
+        expect((await pending).code).toBe('unknown-session');
+        expect(methods()).toEqual(['open', 'schemas', 'close']);
+    });
+
+    test('a cancelled server lookup never opens a session', async () => {
+        const { transport, methods } = scripted();
+        const session = createDatabaseClient(transport).session(connection);
+
+        expect((await caught(session.server({ signal: AbortSignal.abort() }))).code).toBe('cancelled');
+        expect(methods()).toEqual([]);
+    });
+
     test('disconnect closes every channel of the connection', async () => {
         const { transport, calls } = scripted();
         const client = createDatabaseClient(transport);

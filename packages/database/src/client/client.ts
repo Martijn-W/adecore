@@ -147,6 +147,7 @@ export const createDatabaseClient = (transport: DatabaseTransport, options: Data
         let connection = initial;
         let opened: Opened | null = null;
         let opening: Promise<Opened> | null = null;
+        let generation = 0;
 
         /* A session that was closed and is used again is findable again, so `disconnect` and `dispose` reach it. */
         const track = (): void => {
@@ -165,10 +166,20 @@ export const createDatabaseClient = (transport: DatabaseTransport, options: Data
             track();
             held.add(created);
 
+            const started = generation;
+
             opening ??= send('open', { connection: connection.config })
-                .then((result) => (opened = result))
+                .then((result) => {
+                    if (generation === started) {
+                        opened = result;
+                    }
+
+                    return result;
+                })
                 .finally(() => {
-                    opening = null;
+                    if (generation === started) {
+                        opening = null;
+                    }
                 });
 
             return opening;
@@ -188,12 +199,17 @@ export const createDatabaseClient = (transport: DatabaseTransport, options: Data
                 throw cancelledError();
             }
 
+            const started = generation;
             const current = await raceAbort(open(), signal);
+
+            if (generation !== started) {
+                throw cancelledError();
+            }
 
             try {
                 return await send(method, build(current.session), signal, settles);
             } catch (error) {
-                if (!isUnknownSession(error)) {
+                if (generation !== started || !isUnknownSession(error)) {
                     throw error;
                 }
 
@@ -221,8 +237,13 @@ export const createDatabaseClient = (transport: DatabaseTransport, options: Data
             }
 
             held.delete(created);
-            const current = opened ?? (opening === null ? null : await opening.catch(() => null));
+            // Detach before waiting. A caller may already be opening this channel again when the old reply lands.
+            generation++;
+            const pending = opening;
+            const ready = opened;
+            opening = null;
             opened = null;
+            const current = ready ?? (pending === null ? null : await pending.catch(() => null));
 
             if (current !== null) {
                 await send('close', { session: current.session }).catch(() => {});
@@ -234,7 +255,18 @@ export const createDatabaseClient = (transport: DatabaseTransport, options: Data
                 return connection;
             },
             async server(requestOptions) {
-                return (await raceAbort(open(), requestOptions?.signal)).server;
+                if (requestOptions?.signal?.aborted) {
+                    throw cancelledError();
+                }
+
+                const started = generation;
+                const current = await raceAbort(open(), requestOptions?.signal);
+
+                if (generation !== started) {
+                    throw cancelledError();
+                }
+
+                return current.server;
             },
             async schemas(requestOptions) {
                 return (await request('schemas', (id) => ({ session: id }), requestOptions, true)).schemas;
