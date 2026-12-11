@@ -28,11 +28,12 @@ export interface PointerPressOptions<K> {
     move(event: PointerEvent<HTMLElement>): void;
 
     /* `drop` is false when Escape, a cancel or a lost capture ends the drag. */
-    end(drop: boolean): void;
+    end(drop: boolean, event?: PointerEvent<HTMLElement>): void;
 }
 
 interface Press<K> {
     readonly key: K;
+    readonly element: HTMLElement;
     readonly pointerId: number;
     readonly start: { readonly x: number; readonly y: number };
     dragging: boolean;
@@ -45,11 +46,7 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
     const swallowClick = useRef(false);
     const stopEscape = useRef<(() => void) | null>(null);
 
-    useLayoutEffect(() => {
-        latest.current = options;
-    });
-
-    const end = (drop: boolean): void => {
+    const end = (drop: boolean, event?: PointerEvent<HTMLElement>): void => {
         const ended = press.current;
 
         press.current = null;
@@ -62,8 +59,17 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
 
         // Until the next press rather than for a moment: how soon the click follows the release is the browser's.
         swallowClick.current = true;
-        latest.current.end(drop);
+        latest.current.end(drop && ended.element.isConnected, event);
     };
+
+    useLayoutEffect(() => {
+        latest.current = options;
+
+        // A list can stay mounted after the row that captured the pointer has disappeared.
+        if (press.current && !press.current.element.isConnected) {
+            end(false);
+        }
+    });
 
     // Escape lets go without dropping. Heard on the window, since the pressed element need not have the focus.
     const listenForEscape = (): void => {
@@ -108,7 +114,7 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
             }
 
             swallowClick.current = false;
-            press.current = { key, pointerId: event.pointerId, start: { x: event.clientX, y: event.clientY }, dragging: false };
+            press.current = { key, element: event.currentTarget, pointerId: event.pointerId, start: { x: event.clientX, y: event.clientY }, dragging: false };
         },
         onPointerMove: (event) => {
             const pressed = press.current;
@@ -118,6 +124,13 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
             }
 
             if (!pressed.dragging) {
+                // A release outside the row can be missed before it has pointer capture.
+                if (event.buttons === 0) {
+                    press.current = null;
+
+                    return;
+                }
+
                 if (!pastDragThreshold(pressed.start, event.clientX, event.clientY)) {
                     return;
                 }
@@ -138,7 +151,7 @@ export function usePointerPress<K>(options: PointerPressOptions<K>): (key: K) =>
         },
         onPointerUp: (event) => {
             if (press.current?.pointerId === event.pointerId) {
-                end(true);
+                end(true, event);
             }
         },
         onPointerCancel: cancel,

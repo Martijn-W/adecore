@@ -119,6 +119,73 @@ describe('a list a person reorders', () => {
         expect(lines()).toEqual([null, null, null]);
     });
 
+    test('removing the pressed row cancels the drag and releases Escape while the list stays mounted', async () => {
+        const { rows, send } = await mount();
+        await send(pointer('pointerdown', 50, 5), rows[0]!);
+        await send(pointer('pointermove', 50, 35), rows[0]!);
+
+        expect(lines()).toEqual([null, null, 'before']);
+
+        await act(async () =>
+            root.render(
+                <>
+                    <List handle={false} items={['Drafts', 'Sent']} />
+                    <Mail />
+                </>
+            )
+        );
+
+        const escape = key('Escape', false);
+        await send(escape, window);
+
+        expect(escape.defaultPrevented).toBe(false);
+        expect(lines()).toEqual([null, null]);
+        expect(moves).toEqual([]);
+
+        await send(pointer('pointerdown', 50, 25), rows[1]!);
+        await send(pointer('pointermove', 50, 55), rows[1]!);
+        await send(pointer('pointerup', 50, 55), rows[1]!);
+
+        expect(moves).toEqual([[0, 1]]);
+    });
+
+    test('a missed release before capture does not turn a later hover into a drag', async () => {
+        const { rows, send } = await mount();
+        await send(pointer('pointerdown', 50, 5), rows[0]!);
+        await send(Object.assign(pointer('pointermove', 50, 55), { buttons: 0 }), rows[0]!);
+        await send(pointer('pointerup', 50, 55), rows[0]!);
+
+        expect(moves).toEqual([]);
+        expect(lines()).toEqual([null, null, null]);
+    });
+
+    test('reused elements with different row indexes cannot receive a stale drop', async () => {
+        const { rows, send } = await mount();
+        await send(pointer('pointerdown', 50, 5), rows[0]!);
+        await send(pointer('pointermove', 50, 55), rows[0]!);
+        rows[0]!.dataset.reorderRow = '1';
+        rows[1]!.dataset.reorderRow = '0';
+        await send(pointer('pointerup', 50, 55), rows[0]!);
+
+        expect(moves).toEqual([]);
+        expect(lines()).toEqual([null, null, null]);
+    });
+
+    test('does not drop at the old line when the rows have moved away from the pointer', async () => {
+        const { rows, send } = await mount();
+        await send(pointer('pointerdown', 50, 5), rows[0]!);
+        await send(pointer('pointermove', 50, 55), rows[0]!);
+
+        for (const row of rows) {
+            row.getBoundingClientRect = () => ({ top: 100, bottom: 120, left: 0, right: 100 }) as DOMRect;
+        }
+
+        await send(pointer('pointerup', 50, 55), rows[0]!);
+
+        expect(moves).toEqual([]);
+        expect(lines()).toEqual([null, null, null]);
+    });
+
     test('lets go without a move on Escape', async () => {
         const { rows, send } = await mount();
 

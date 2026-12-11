@@ -123,21 +123,32 @@ function rowsOf(document: Document, list: string): HTMLElement[] {
     return [...document.querySelectorAll<HTMLElement>(`[data-reorder-list="${CSS.escape(list)}"]`)];
 }
 
-function boxesOf(document: Document, list: string): ReorderBox[] {
-    return rowsOf(document, list).map((row) => {
+function boxesOf(rows: readonly HTMLElement[]): ReorderBox[] {
+    return rows.map((row) => {
         const { top, bottom, left, right } = row.getBoundingClientRect();
 
         return { index: Number(row.dataset.reorderRow), top, bottom, left, right };
     });
 }
 
-/** Rows of one list that a person drags into another order, or moves with Alt+ArrowUp and Alt+ArrowDown. */
+interface Landing {
+    from: number;
+    slot: ReorderSlot | null;
+    rows: { element: HTMLElement; index: string | undefined }[];
+    count: number;
+    document: Document;
+}
+
+/**
+ * Rows of one list that a person drags into another order, or moves with Alt+ArrowUp and Alt+ArrowDown.
+ * Give each row a stable React key from its item so a refresh that replaces the item invalidates its drag.
+ */
 export function useListReorder(options: ListReorderOptions): ListReorder {
     // Rows of another list carry another id, so a row never lands there.
     const list = useId();
     const [dragging, setDragging] = useState<number | null>(null);
     const [line, setLine] = useState<ReorderLine | null>(null);
-    const landing = useRef<{ from: number; slot: ReorderSlot | null; rows: HTMLElement[]; document: Document } | null>(null);
+    const landing = useRef<Landing | null>(null);
 
     const handlersOf = usePointerPress<number>({
         start: (index, event) => {
@@ -148,7 +159,13 @@ export function useListReorder(options: ListReorderOptions): ListReorder {
                 return false;
             }
 
-            landing.current = { from: index, slot: null, document, rows };
+            landing.current = {
+                from: index,
+                slot: null,
+                document,
+                count: options.count,
+                rows: rows.map((element) => ({ element, index: element.dataset.reorderRow }))
+            };
             setDragging(index);
 
             return true;
@@ -160,7 +177,7 @@ export function useListReorder(options: ListReorderOptions): ListReorder {
                 return;
             }
 
-            const boxes = boxesOf(event.currentTarget.ownerDocument, list);
+            const boxes = boxesOf(rowsOf(event.currentTarget.ownerDocument, list));
             const found = reorderSlotAt(boxes, event.clientX, event.clientY);
             const next = found === null || reorderLanding(held.from, found) === held.from ? null : found;
 
@@ -169,22 +186,30 @@ export function useListReorder(options: ListReorderOptions): ListReorder {
                 setLine(next === null ? null : reorderLineOf(boxes, next));
             }
         },
-        end: (drop) => {
+        end: (drop, event) => {
             const held = landing.current;
 
             landing.current = null;
             setDragging(null);
             setLine(null);
 
-            if (!drop || held === null || held.slot === null) {
+            if (!drop || !event || held === null || held.slot === null || held.count !== options.count) {
                 return;
             }
 
             // A refresh may have put a different row at the original index.
             const rows = rowsOf(held.document, list);
 
-            if (rows.length === held.rows.length && rows.every((row, index) => row === held.rows[index])) {
-                options.onReorder(held.from, reorderLanding(held.from, held.slot));
+            if (rows.length !== held.rows.length || held.rows.some(({ element, index }, i) => rows[i] !== element || element.dataset.reorderRow !== index)) {
+                return;
+            }
+
+            // A scroll or resize can move a row away from the last line even without a pointer move.
+            const slot = reorderSlotAt(boxesOf(rows), event.clientX, event.clientY);
+            const to = reorderLanding(held.from, held.slot);
+
+            if (slot !== null && reorderLanding(held.from, slot) === to) {
+                options.onReorder(held.from, to);
             }
         }
     });
