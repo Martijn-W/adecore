@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -168,6 +168,45 @@ test('entries for one target run one after the other, oldest first, while other 
     expect(store.list()).toEqual([]);
 });
 
+test('stopping a retry releases a caller waiting for the work behind it to settle', async () => {
+    const calls: string[] = [];
+
+    const worker = new OutboxWorker({
+        store,
+        clock,
+        handlers: {
+            start: async (entry) => {
+                calls.push(entry.payload.node);
+
+                if (entry.attempts === 0 && entry.payload.node === 'chat') {
+                    throw new Error('retry');
+                }
+            }
+        }
+    });
+
+    worker.start();
+    await worker.enqueue('project', 'target', work('chat'));
+    await worker.settled();
+    clock.advance(1);
+    await worker.enqueue('project', 'target', work('terminal'));
+    let settled = false;
+    void worker.settled().then(() => {
+        settled = true;
+    });
+    worker.stop();
+    await Promise.resolve();
+
+    expect(settled).toBe(true);
+    expect(calls).toEqual(['chat']);
+
+    clock.advance(RETRY_DELAYS_MS[0]!);
+    worker.start();
+    await worker.settled();
+
+    expect(calls).toEqual(['chat', 'chat', 'terminal']);
+});
+
 test('a failure waits 1, 5 and 30 seconds on the clock and is then given up on', async () => {
     let attempts = 0;
     const parked: OutboxEntryOf<TestWork>[] = [];
@@ -278,6 +317,36 @@ test('a handler added after construction runs, once, and start names the kinds t
     expect(seen).toEqual(['task-1']);
 });
 
+test('list snapshots keep equal-time order and reflect writes and removals before their files settle', async () => {
+    const first = await store.put('project', 'a', work(), 2);
+    await store.put('project', 'b', work(), 2);
+    const snapshot = store.list();
+    snapshot.reverse();
+    const writing = store.put('project', 'c', work(), 1);
+
+    expect(store.list().map((entry) => entry.target)).toEqual(['c', 'a', 'b']);
+
+    const earlier = await writing;
+    const updating = store.update({ ...first, attempts: 1, notBefore: 20 });
+
+    expect(store.list()[1]).toMatchObject({ target: 'a', attempts: 1, notBefore: 20 });
+    expect(snapshot.map((entry) => entry.target)).toEqual(['b', 'a']);
+
+    await updating;
+    const removing = store.remove(earlier.id);
+
+    expect(store.list().map((entry) => entry.target)).toEqual(['a', 'b']);
+
+    await removing;
+    const pruning = store.prune('project', new Set());
+
+    expect(store.list().map((entry) => entry.target)).toEqual(['b']);
+
+    await pruning;
+
+    expect(store.list()).toEqual([]);
+});
+
 test('pruning drops what a project owed for nodes it no longer places', async () => {
     await store.put('project', 'kept', work(), clock.now());
     await store.put('project', 'gone', work(), clock.now());
@@ -336,6 +405,87 @@ test('an entry that waits keeps its file, costs no attempt, holds no lane and ru
     await worker.settled();
     expect(runs).toEqual(['task-1', 'resume turn-1', 'task-1']);
     expect(store.list()).toEqual([]);
+});
+
+test('waking unrelated targets does not scan the queue, and a burst of wakes drains once after the broadcast', async () => {
+    const calls: string[] = [];
+    let busy = true;
+
+    const worker = new OutboxWorker({
+        store,
+        clock,
+        handlers: {
+            wake: async (entry) => {
+                calls.push(entry.payload.taskId);
+
+                return busy ? 'wait' : undefined;
+            }
+        }
+    });
+
+    await store.put('project', 'a', wakeWork('first'), 1);
+    await store.put('project', 'b', wakeWork('second'), 2);
+    await store.put('project', 'a', wakeWork('third'), 3);
+    worker.start();
+    await worker.settled();
+    busy = false;
+    const list = spyOn(store, 'list');
+
+    try {
+        for (let i = 0; i < 100; i++) {
+            worker.wake('other-' + i);
+        }
+
+        worker.wake('b');
+        worker.wake('a');
+        worker.wake('a');
+
+        expect(list).not.toHaveBeenCalled();
+        expect(calls).toEqual(['first', 'second', 'third']);
+
+        await Promise.resolve();
+
+        expect(list).toHaveBeenCalledTimes(1);
+
+        await worker.settled();
+
+        expect(calls).toEqual(['first', 'second', 'third', 'first', 'second', 'third']);
+    } finally {
+        list.mockRestore();
+        worker.stop();
+    }
+});
+
+test('a wake on a child lane never carries over to the next handler on that child', async () => {
+    const ending = Promise.withResolvers<void>();
+    let checks = 0;
+
+    const worker = new OutboxWorker({
+        store,
+        clock,
+        handlers: {
+            end: () => ending.promise,
+            wake: async () => {
+                checks++;
+
+                return checks === 1 ? 'wait' : undefined;
+            }
+        }
+    });
+
+    await store.put('project', 'parent', { kind: 'end', payload: { nodeIds: ['child'] } }, 1);
+    await store.put('project', 'child', wakeWork('next'), 2);
+    worker.start();
+    worker.wake('child');
+    ending.resolve();
+    await worker.settled();
+
+    expect(checks).toBe(1);
+
+    worker.wake('child');
+    await worker.settled();
+
+    expect(checks).toBe(2);
 });
 
 test('a wake that lands while the entry is still deciding to wait runs it again instead of losing it', async () => {

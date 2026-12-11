@@ -42,9 +42,10 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
     private readonly parkedListeners: Array<(entry: OutboxEntryOf<Work>, error: unknown) => void> = [];
     private readonly running = new Set<string>();
     // Entries that said `wait`, until their target is woken; in memory only, so a restart looks again.
-    private readonly waiting = new Set<string>();
-    // Bumped by every wake of a target, so a wake that lands while its entry is still deciding to wait is not lost.
-    private readonly wakes = new Map<string, number>();
+    private readonly waiting = new Map<string, Set<string>>();
+    // A wake only has to outlive the handler that is still deciding whether to wait.
+    private readonly woken = new Set<string>();
+    private wakeScheduled = false;
     private timer: unknown = null;
     private started = false;
     private waiters: Array<() => void> = [];
@@ -93,6 +94,8 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
             this.clock.clearTimeout(this.timer);
             this.timer = null;
         }
+
+        this.notifySettled();
     }
 
     /* Owes a piece of work and starts on it; resolves once the entry is on disk, not once it is done. */
@@ -107,17 +110,25 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
      * Deferred, so it never runs inside the broadcast of the chat that said so.
      */
     wake(target: string): void {
-        this.wakes.set(target, (this.wakes.get(target) ?? 0) + 1);
-        let woke = false;
-
-        for (const entry of this.store.list()) {
-            if (entry.target === target && this.waiting.delete(entry.id)) {
-                woke = true;
-            }
+        if (this.running.has(target)) {
+            this.woken.add(target);
         }
 
-        if (woke) {
-            queueMicrotask(() => this.drain());
+        const waiting = this.waiting.get(target);
+
+        if (!waiting) {
+            return;
+        }
+
+        this.waiting.delete(target);
+
+        // Reopening a project can wake every chat in one broadcast.
+        if (!this.wakeScheduled && [...waiting].some((id) => this.store.has(id))) {
+            this.wakeScheduled = true;
+            queueMicrotask(() => {
+                this.wakeScheduled = false;
+                this.drain();
+            });
         }
     }
 
@@ -139,6 +150,19 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
             return;
         }
 
+        // Pruning can discard waiting entries without a final wake of their targets.
+        for (const [target, waiting] of this.waiting) {
+            for (const id of waiting) {
+                if (!this.store.has(id)) {
+                    waiting.delete(id);
+                }
+            }
+
+            if (waiting.size === 0) {
+                this.waiting.delete(target);
+            }
+        }
+
         const now = this.clock.now();
         const busy = new Set(this.running);
         let nextDue: number | null = null;
@@ -149,7 +173,7 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
 
         for (const entry of this.store.list()) {
             // A waiting entry holds no lane. The resume of a chat must not queue behind a wake that waits for it.
-            if (busy.has(entry.target) || this.waiting.has(entry.id)) {
+            if (busy.has(entry.target) || this.waiting.get(entry.target)?.has(entry.id)) {
                 continue;
             }
 
@@ -192,8 +216,6 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
             this.running.add(lane);
         }
 
-        const woken = this.wakes.get(entry.target) ?? 0;
-
         try {
             const handler = this.handlers[entry.kind as Work['kind']] as ((entry: OutboxEntryOf<Work>) => Promise<OutboxOutcome>) | undefined;
 
@@ -204,8 +226,10 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
             const outcome = await handler(entry);
 
             if (outcome === 'wait') {
-                if ((this.wakes.get(entry.target) ?? 0) === woken && this.store.has(entry.id)) {
-                    this.waiting.add(entry.id);
+                if (!this.woken.has(entry.target) && this.store.has(entry.id)) {
+                    const waiting = this.waiting.get(entry.target) ?? new Set<string>();
+                    waiting.add(entry.id);
+                    this.waiting.set(entry.target, waiting);
                 }
 
                 return;
@@ -217,6 +241,7 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
         } finally {
             for (const lane of lanes) {
                 this.running.delete(lane);
+                this.woken.delete(lane);
             }
 
             this.drain();
@@ -261,11 +286,14 @@ export class OutboxWorker<Work extends OutboxWorkShape> {
     private isSettled(): boolean {
         const now = this.clock.now();
 
-        return this.running.size === 0 && (!this.started || !this.store.list().some((entry) => entry.notBefore <= now && !this.waiting.has(entry.id)));
+        return (
+            this.running.size === 0 &&
+            (!this.started || !this.store.list().some((entry) => entry.notBefore <= now && !this.waiting.get(entry.target)?.has(entry.id)))
+        );
     }
 
     private notifySettled(): void {
-        if (!this.isSettled()) {
+        if (this.waiters.length === 0 || !this.isSettled()) {
             return;
         }
 

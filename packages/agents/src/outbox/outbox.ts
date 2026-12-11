@@ -40,6 +40,7 @@ interface OutboxStoreOptions<Work extends OutboxWorkShape> {
 export class OutboxStore<Work extends OutboxWorkShape> {
     readonly dir: string;
     private readonly entries: RecordDirectory<OutboxEntryOf<Work>>;
+    private ordered: OutboxEntryOf<Work>[] | null = null;
     private readonly lanes: (entry: OutboxEntryOf<Work>) => string[];
     private readonly outlivesTarget: (entry: OutboxEntryOf<Work>) => boolean;
 
@@ -57,8 +58,12 @@ export class OutboxStore<Work extends OutboxWorkShape> {
     }
 
     /* Reads what an earlier run of the host still owed. Call before the worker starts. */
-    load(): Promise<void> {
-        return this.entries.load();
+    async load(): Promise<void> {
+        try {
+            await this.entries.load();
+        } finally {
+            this.ordered = null;
+        }
     }
 
     /* `notBefore` later than `now` is work due at a time, which holds no lane until then. */
@@ -73,6 +78,7 @@ export class OutboxStore<Work extends OutboxWorkShape> {
             notBefore
         };
 
+        this.ordered = null;
         await this.entries.write(entry);
 
         return entry;
@@ -84,16 +90,21 @@ export class OutboxStore<Work extends OutboxWorkShape> {
             return;
         }
 
+        this.ordered = null;
         await this.entries.write(entry);
     }
 
     remove(id: string): Promise<void> {
+        this.ordered = null;
+
         return this.entries.remove(id);
     }
 
     /* Oldest first, which is the order the work was owed in. */
     list(): OutboxEntryOf<Work>[] {
-        return this.entries.all().sort((a, b) => a.createdAt - b.createdAt);
+        this.ordered ??= this.entries.all().sort((left, right) => left.createdAt - right.createdAt);
+
+        return this.ordered.slice();
     }
 
     has(id: string): boolean {
@@ -106,6 +117,15 @@ export class OutboxStore<Work extends OutboxWorkShape> {
 
     /* Drops what this project owed for ids it no longer has, since nothing is started for a node that was deleted. */
     prune(projectId: string, ids: ReadonlySet<string>): Promise<void> {
-        return this.entries.prune((entry) => entry.projectId === projectId && !this.outlivesTarget(entry) && !ids.has(entry.target));
+        return this.entries.prune((entry) => {
+            if (entry.projectId !== projectId || this.outlivesTarget(entry) || ids.has(entry.target)) {
+                return false;
+            }
+
+            // Each removal is visible immediately, with a file write between it and the next.
+            this.ordered = null;
+
+            return true;
+        });
     }
 }
