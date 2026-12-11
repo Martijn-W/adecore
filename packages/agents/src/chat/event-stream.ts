@@ -9,31 +9,56 @@ export async function readEventData(
     onData: (data: string) => boolean | void
 ): Promise<void> {
     const decoder = new TextDecoder();
-    let buffer = '';
+    const pieces: string[] = [];
+    const lines: string[] = [];
+    let afterCR = false;
     let bytes = 0;
     let done = false;
+
     for await (const chunk of body) {
         bytes += chunk.byteLength;
+
         if (bytes > maxBytes) {
             throw new Error(tooLarge);
         }
-        // A line ending can fall across two chunks, so the whole buffer is normalized each time.
-        buffer = (buffer + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, '\n');
-        let boundary: number;
-        while ((boundary = buffer.indexOf('\n\n')) >= 0) {
-            const data = buffer
-                .slice(0, boundary)
-                .split('\n')
-                .filter((line) => line.startsWith('data:'))
-                .map((line) => line.slice(5).trimStart())
-                .join('\n');
-            buffer = buffer.slice(boundary + 2);
-            if (data !== '' && onData(data) === true) {
-                done = true;
+
+        const text = decoder.decode(chunk, { stream: true });
+
+        if (!text) {
+            continue;
+        }
+
+        // A CR already ended the line, even if its LF only arrives in this chunk.
+        const breaks = /\r\n?|\n/g;
+        let start = afterCR && text.startsWith('\n') ? 1 : 0;
+        breaks.lastIndex = start;
+        afterCR = text.endsWith('\r');
+
+        // A large tool call can span many chunks. Scan each once and join only at a line break.
+        for (let match = breaks.exec(text); match; match = breaks.exec(text)) {
+            const tail = text.slice(start, match.index);
+            const line = pieces.length === 0 ? tail : pieces.join('') + tail;
+            pieces.length = 0;
+            start = breaks.lastIndex;
+
+            if (line.startsWith('data:')) {
+                lines.push(line.slice(5).trimStart());
+            } else if (line === '' && lines.length > 0) {
+                const data = lines.join('\n');
+                lines.length = 0;
+
+                if (data !== '' && onData(data) === true) {
+                    done = true;
+                }
             }
         }
+
         if (done) {
             return;
+        }
+
+        if (start < text.length) {
+            pieces.push(text.slice(start));
         }
     }
 }
