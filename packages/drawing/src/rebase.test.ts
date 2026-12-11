@@ -49,6 +49,29 @@ describe('rebaseDrawingElements', () => {
         expect(outcome.ok && ids(outcome.elements)).toEqual(['first', 'c', 'extra', 'a', 'next', 'last']);
     });
 
+    test('merging a different shape skips the points of an unchanged stroke', () => {
+        let reads = 0;
+        const points: [number, number][] = [
+            [0, 0],
+            [1, 1]
+        ];
+
+        const stroke: DrawingElement = {
+            ...rect('stroke'),
+            kind: 'freehand',
+            get points() {
+                reads++;
+
+                return points;
+            }
+        };
+
+        const outcome = rebaseDrawingElements([stroke, rect('a')], [stroke, rect('a', 50)], [rect('b'), stroke, rect('a')]);
+
+        expect(outcome.ok && ids(outcome.elements)).toEqual(['b', 'stroke', 'a']);
+        expect(reads).toBe(0);
+    });
+
     test('stroke pressure is a change while a missing optional field matches an undefined one', () => {
         const stroke: DrawingElement = {
             ...rect('stroke'),
