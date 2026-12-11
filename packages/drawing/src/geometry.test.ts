@@ -14,7 +14,7 @@ import {
     resizeRect,
     scaleElement
 } from './geometry.ts';
-import type { DrawingElement } from './protocol.ts';
+import { DrawingElementSchema, type DrawingElement } from './protocol.ts';
 
 const base = { stroke: 'ink', strokeWidth: 2, seed: 1 } as const;
 
@@ -131,6 +131,36 @@ describe('boxes', () => {
             [0, 0],
             [200, 100]
         ]);
+    });
+
+    test('a resized stroke survives a save with missing, zero and nonzero pressure', () => {
+        const stroke: DrawingElement = {
+            ...base,
+            kind: 'freehand',
+            id: 's',
+            x: 0,
+            y: 0,
+            w: 4,
+            h: 3,
+            points: [
+                [0, 0],
+                [2, 1, 0],
+                [4, 3, 0.7]
+            ]
+        };
+        const scaled = scaleElement(stroke, stroke, { x: 0, y: 0, w: 8, h: 9 });
+        const saved = DrawingElementSchema.parse(JSON.parse(JSON.stringify(scaled)));
+
+        expect(saved).toEqual({
+            ...stroke,
+            w: 8,
+            h: 9,
+            points: [
+                [0, 0],
+                [4, 3, 0],
+                [8, 9, 0.7]
+            ]
+        });
     });
 
     test('a text dragged to a new box is marked as sized, so typing keeps that box', () => {

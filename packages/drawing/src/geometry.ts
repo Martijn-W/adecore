@@ -347,7 +347,12 @@ export function scaleElement(element: DrawingElement, from: Rect, to: Rect): Dra
     }
 
     if (placed.kind === 'freehand') {
-        return { ...placed, points: placed.points.map(([x, y, pressure]) => [x * scaleX, y * scaleY, pressure] as [number, number, number?]) };
+        // An explicit undefined pressure would be written as null, which a saved stroke cannot contain.
+        const points = placed.points.map(([x, y, pressure]): [number, number, number?] =>
+            pressure === undefined ? [x * scaleX, y * scaleY] : [x * scaleX, y * scaleY, pressure]
+        );
+
+        return { ...placed, points };
     }
 
     if (placed.kind === 'text') {
