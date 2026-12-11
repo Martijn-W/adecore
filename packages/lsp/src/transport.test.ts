@@ -18,6 +18,27 @@ describe('Content-Length framing', () => {
         expect(decoder.accept(bytes)).toHaveLength(2);
     });
 
+    it('applies the same header limit when the terminator is split across chunks', () => {
+        const decoder = new ContentLengthDecoder();
+        const header = 'Content-Length: 2\r\nX-Fill: '.padEnd(8192, 'a');
+        const encode = (text: string) => new TextEncoder().encode(text);
+
+        expect(decoder.accept(encode(header + '\r\n\r'))).toEqual([]);
+        expect(decoder.accept(encode('\n{}'))).toEqual([{}]);
+        expect(() => decoder.accept(encode(header + 'b\r\n\r\n{}'))).toThrow('Content-Length');
+    });
+
+    it('reads the next frame after an exact boundary and ignores empty chunks', () => {
+        const decoder = new ContentLengthDecoder();
+        const frame = encodeMessage(hello);
+
+        expect(decoder.accept(frame)).toEqual([hello]);
+        expect(decoder.accept(new Uint8Array())).toEqual([]);
+        expect(decoder.accept(frame.subarray(0, -1))).toEqual([]);
+        expect(decoder.accept(new Uint8Array())).toEqual([]);
+        expect(decoder.accept(frame.subarray(-1))).toEqual([hello]);
+    });
+
     it('counts the length in bytes, not characters', () => {
         const framed = new TextDecoder().decode(encodeMessage(hello));
         expect(framed.startsWith(`Content-Length: ${new TextEncoder().encode(JSON.stringify(hello)).length}\r\n\r\n`)).toBe(true);

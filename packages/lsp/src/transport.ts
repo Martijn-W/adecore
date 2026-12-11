@@ -120,6 +120,10 @@ export class ContentLengthDecoder {
 
     /* Every complete message in what has arrived so far. Throws on a frame it cannot read, after which the stream is no use. */
     accept(chunk: Uint8Array): unknown[] {
+        if (chunk.length === 0) {
+            return [];
+        }
+
         this.chunks.push(chunk);
         this.size += chunk.length;
         const messages: unknown[] = [];
@@ -131,7 +135,8 @@ export class ContentLengthDecoder {
                 const boundary = indexOfHeaderEnd(buffer);
 
                 if (boundary < 0) {
-                    if (buffer.length > MAX_HEADER_BYTES) {
+                    // Up to three bytes of the separator may already follow a full header.
+                    if (buffer.length > MAX_HEADER_BYTES + 3) {
                         throw new Error('LSP header is too large');
                     }
 
@@ -152,8 +157,8 @@ export class ContentLengthDecoder {
                 }
 
                 this.length = length;
-                this.chunks = [buffer.subarray(boundary + 4)];
                 this.size = buffer.length - boundary - 4;
+                this.chunks = this.size === 0 ? [] : [buffer.subarray(boundary + 4)];
             }
 
             if (this.size < this.length) {
@@ -162,9 +167,17 @@ export class ContentLengthDecoder {
 
             const buffer = concat(this.chunks, this.size);
             messages.push(JSON.parse(this.utf8.decode(buffer.subarray(0, this.length))));
-            this.chunks = [buffer.subarray(this.length)];
             this.size = buffer.length - this.length;
             this.length = null;
+
+            // An empty subarray would pin the entire message and force a copy on the next read.
+            if (this.size === 0) {
+                this.chunks = [];
+
+                break;
+            }
+
+            this.chunks = [buffer.subarray(buffer.length - this.size)];
         }
 
         return messages;
