@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import { bucketStepOf, continuousXScale, decadesOf, decimalsOf, extentOf, pointXScale, stackSeries, thinTicks, yScaleOf } from './scale.ts';
 
+test('continuous axes cover a million points', () => {
+    const values = Array<number>(1_000_000).fill(10);
+    values[0] = 1;
+    values[values.length - 1] = 100;
+
+    expect(continuousXScale('time', values, [0, 200], 5).domain).toEqual([1, 105]);
+    expect(pointXScale('linear', values, [0, 200]).domain).toEqual([0, 100]);
+    expect(pointXScale('log', values, [0, 200]).domain).toEqual([1, 100]);
+});
+
 describe('stacking', () => {
     test('piles a series on the ones before it in the same stack and leaves the others on zero', () => {
         const stacked = stackSeries(

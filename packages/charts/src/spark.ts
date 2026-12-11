@@ -1,3 +1,4 @@
+import { finiteBounds } from './bounds.ts';
 const GAP = 2;
 /* The shortest column that still reads as a bar rather than a dot. */
 const MIN_HEIGHT = 4;
@@ -14,7 +15,7 @@ interface SparkColumn {
 
 /* The columns of a sparkline on whole pixels, 2px apart, rounded by half their width; a zero keeps a one-pixel baseline. */
 export function sparkColumns(values: readonly (number | null)[], width: number, height: number): SparkColumn[] {
-    const high = Math.max(0, ...values.map((value) => value ?? 0));
+    const high = Math.max(0, finiteBounds(values)?.[1] ?? 0);
     const step = values.length === 0 ? 0 : (width + GAP) / values.length;
 
     return values.flatMap((value, index) => {

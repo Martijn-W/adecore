@@ -3,6 +3,7 @@ import { formatNumber } from '@adecore/ui/format';
 import clsx from 'clsx';
 import { useId, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+import { finiteBounds } from './bounds.ts';
 import { colorOf } from './color.ts';
 import { createHeatmapCursor, type HeatmapCursor } from './heat-cursor.ts';
 import { FLOOR, heatMix, heatShare, moveCell, type HeatCell } from './heat.ts';
@@ -199,7 +200,7 @@ export function Heatmap({
 
     const valueAt = (row: number, column: number): number | null => values[row]?.[column] ?? null;
 
-    const top = max ?? Math.max(0, ...values.flatMap((line) => line.filter((value): value is number => value !== null && Number.isFinite(value))));
+    const top = max ?? values.reduce((highest, line) => Math.max(highest, finiteBounds(line)?.[1] ?? 0), 0);
     const empty = rows.length === 0 || columns.length === 0;
 
     const write = (value: number | null): string => (value === null ? t('noData') : format(value));

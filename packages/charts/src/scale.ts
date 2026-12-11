@@ -1,4 +1,5 @@
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale';
+import { finiteBounds } from './bounds.ts';
 import type { ChartXOptions, ChartYOptions, ChartYScale } from './types.ts';
 
 interface StackInput {
@@ -131,10 +132,10 @@ export function yScaleOf(
     count: number,
     ground = true
 ): YAxisScale {
-    const include = (options.include ?? []).filter((value) => kind !== 'log' || value > 0);
+    const include = finiteBounds(options.include ?? [], kind === 'log');
 
     const extent: [number, number] | null =
-        include.length === 0 ? data : [Math.min(data?.[0] ?? Infinity, ...include), Math.max(data?.[1] ?? -Infinity, ...include)];
+        include === null ? data : [Math.min(data?.[0] ?? Infinity, include[0]), Math.max(data?.[1] ?? -Infinity, include[1])];
 
     if (kind === 'log') {
         const low = options.min ?? Math.max(extent?.[0] ?? 1, Number.MIN_VALUE);
@@ -228,14 +229,14 @@ export function bucketStepOf(xs: readonly number[]): number {
 
 /* The whole decades around the positive values, at least one apart: `[0.03, 4]` lies in 10^-2 to 10^1. */
 export function decadesOf(values: readonly number[]): { readonly low: number; readonly high: number } {
-    const positive = values.filter((value) => value > 0 && Number.isFinite(value));
+    const positive = finiteBounds(values, true);
 
-    if (positive.length === 0) {
+    if (positive === null) {
         return { low: 0, high: 1 };
     }
 
-    const low = Math.floor(Math.log10(Math.min(...positive)));
-    const high = Math.ceil(Math.log10(Math.max(...positive)));
+    const low = Math.floor(Math.log10(positive[0]));
+    const high = Math.ceil(Math.log10(positive[1]));
 
     return { low, high: high > low ? high : low + 1 };
 }
@@ -279,18 +280,19 @@ function logXScale(values: readonly number[], range: [number, number]): Continuo
 
 /* The x axis of a point chart: it covers every point, rounded out to a tick, or the ends the caller fixed. */
 export function pointXScale(kind: 'time' | 'linear' | 'log', xs: readonly number[], range: [number, number], options: ChartXOptions = {}): ContinuousXScale {
-    const finite = xs.filter((value) => Number.isFinite(value));
-
     if (kind === 'log') {
-        return logXScale([...finite, ...(options.min === undefined ? [] : [options.min]), ...(options.max === undefined ? [] : [options.max])], range);
+        const bounds = finiteBounds(xs, true);
+
+        return logXScale([...(bounds ?? []), options.min ?? 0, options.max ?? 0], range);
     }
 
     if (kind === 'time') {
-        return continuousXScale('time', finite, range);
+        return continuousXScale('time', xs, range);
     }
 
-    let low = options.min ?? (finite.length === 0 ? 0 : Math.min(...finite));
-    let high = options.max ?? (finite.length === 0 ? 1 : Math.max(...finite));
+    const bounds = finiteBounds(xs);
+    let low = options.min ?? bounds?.[0] ?? 0;
+    let high = options.max ?? bounds?.[1] ?? 1;
 
     if (high <= low) {
         high = low + 1;
@@ -316,8 +318,9 @@ export function continuousXScale(
         return logXScale(xs, range);
     }
 
-    let low = options.min ?? (xs.length === 0 ? 0 : Math.min(...xs));
-    let high = options.max ?? (xs.length === 0 ? 1 : Math.max(...xs) + step);
+    const bounds = finiteBounds(xs);
+    let low = options.min ?? bounds?.[0] ?? 0;
+    let high = options.max ?? (bounds === null ? 1 : bounds[1] + step);
 
     if (high <= low) {
         const pad = kind === 'time' ? 30 * 60 * 1000 : 1;

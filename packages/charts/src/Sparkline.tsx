@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { line } from 'd3-shape';
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+import { finiteBounds } from './bounds.ts';
 import { colorOf } from './color.ts';
 import { sparkColumns } from './spark.ts';
 import type { ChartColor } from './types.ts';
@@ -29,9 +30,7 @@ export function Sparkline({ values, kind = 'line', label, tone = 'accent', forma
     const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
     const text = t('sparkline', { label, total: format(total) });
     // A line spans the values it has, so a small change reads; columns stand on zero (`sparkColumns`).
-    const present = values.filter((value): value is number => value !== null);
-    const high = Math.max(...present);
-    const low = Math.min(...present);
+    const [low, high] = kind === 'line' ? (finiteBounds(values) ?? [0, 0]) : [0, 0];
     const step = values.length > 1 ? (width - 2) / (values.length - 1) : 0;
 
     const path =
