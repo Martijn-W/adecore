@@ -190,38 +190,45 @@ export const createDatabaseClient = (transport: DatabaseTransport, options: Data
             method: M,
             build: (session: string) => DatabaseParams<M>,
             requestOptions: RequestOptions | undefined,
-            retry: boolean,
+            retryableRead: boolean,
             settles = false
         ): Promise<DatabaseResult<M>> => {
             const signal = requestOptions?.signal;
-
-            if (signal?.aborted) {
-                throw cancelledError();
-            }
-
             const started = generation;
-            const current = await raceAbort(open(), signal);
 
-            if (generation !== started) {
-                throw cancelledError();
-            }
-
-            try {
-                return await send(method, build(current.session), signal, settles);
-            } catch (error) {
-                if (generation !== started || !isUnknownSession(error)) {
-                    throw error;
+            for (let attempt = 0; ; attempt++) {
+                if (signal?.aborted) {
+                    throw cancelledError();
                 }
 
-                if (opened === current) {
-                    opened = null;
+                const current = await raceAbort(open(), signal);
+
+                if (generation !== started) {
+                    throw cancelledError();
                 }
 
-                if (retry) {
-                    return request(method, build, requestOptions, false, settles);
-                }
+                try {
+                    const result = await send(method, build(current.session), signal, settles);
 
-                throw error;
+                    // A read from a closed channel is stale. A completed write still tells the caller what ran.
+                    if (retryableRead && generation !== started) {
+                        throw cancelledError();
+                    }
+
+                    return result;
+                } catch (error) {
+                    if (generation !== started || !isUnknownSession(error)) {
+                        throw error;
+                    }
+
+                    if (opened === current) {
+                        opened = null;
+                    }
+
+                    if (!retryableRead || attempt > 0) {
+                        throw error;
+                    }
+                }
             }
         };
 

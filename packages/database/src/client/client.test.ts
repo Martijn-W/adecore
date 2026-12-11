@@ -722,6 +722,67 @@ describe('closing', () => {
         expect(methods()).toEqual(['open', 'schemas', 'close']);
     });
 
+    test.each(['first attempt', 'retry'])('disconnect drops a late successful read on the %s', async (attempt) => {
+        const retry = attempt === 'retry';
+        const late = Promise.withResolvers<DatabaseResponse>();
+        const sent = Promise.withResolvers<string>();
+        let first = true;
+
+        const { transport, methods } = scripted((request) => {
+            if (request.method !== 'schemas') {
+                return undefined;
+            }
+
+            if (retry && first) {
+                first = false;
+
+                return err(request.id, 'unknown-session');
+            }
+
+            sent.resolve(request.id);
+
+            return late.promise;
+        });
+
+        const client = createDatabaseClient(transport);
+        const pending = caught(client.session(connection).schemas());
+        const id = await sent.promise;
+        await client.disconnect(connection.id);
+        late.resolve(ok(id, { schemas: [{ name: 'stale', system: false }] }));
+
+        expect((await pending).code).toBe('cancelled');
+        expect(methods()).toEqual(retry ? ['open', 'schemas', 'open', 'schemas', 'close'] : ['open', 'schemas', 'close']);
+    });
+
+    test('disconnect preserves a late write result and its schema notification', async () => {
+        const late = Promise.withResolvers<DatabaseResponse>();
+        const sent = Promise.withResolvers<string>();
+
+        const { transport, methods } = scripted((request) => {
+            if (request.method !== 'execute') {
+                return undefined;
+            }
+
+            sent.resolve(request.id);
+
+            return late.promise;
+        });
+
+        const client = createDatabaseClient(transport);
+        const changes: SchemaChange[] = [];
+        client.onSchemaChange((change) => changes.push(change));
+        const sql = 'CREATE TABLE invoices (id INT)';
+        const pending = client.session(connection).execute(sql, { schema: 'shop' });
+        const id = await sent.promise;
+        await client.disconnect(connection.id);
+        const result = { results: [{ kind: 'done' as const, sql, affected: 0, lastInsertId: null, elapsedMs: 1 }], inTransaction: false };
+        late.resolve(ok(id, result));
+
+        expect(await pending).toEqual(result);
+        expect(changes).toEqual([{ connectionId: connection.id, schema: 'shop' }]);
+        expect(methods()).toEqual(['open', 'execute', 'close']);
+    });
+
     test('a cancelled server lookup never opens a session', async () => {
         const { transport, methods } = scripted();
         const session = createDatabaseClient(transport).session(connection);
