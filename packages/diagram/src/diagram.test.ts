@@ -514,6 +514,25 @@ describe('routeChannel and label settling', () => {
         }
     });
 
+    test('dense two-line labels stay separated even beyond 4,000 units of vertical space', () => {
+        const document = graph(['start', 'end'], []);
+        document.nodes[0]!.pos = [0, 0];
+        document.nodes[1]!.pos = [320, 0];
+        document.edges = Array.from({ length: 120 }, (_, i) => ({ from: 'start', to: 'end', label: 'Authorize the pending subscription number ' + i }));
+        const layout = layoutOf(document);
+        const labels = layout.edges.map((edge) => edge.label!);
+
+        expect(labels).toHaveLength(120);
+
+        for (let i = 1; i < labels.length; i++) {
+            const previous = labels[i - 1]!;
+            const current = labels[i]!;
+
+            expect(current.y).toBeGreaterThanOrEqual(previous.y + previous.h + 4);
+            expect(contains(layout.bounds, current)).toBe(true);
+        }
+    });
+
     test('settles multiple unplaced labels from pinned nodes and last-layer loops without overlap', () => {
         const document: DiagramDocument = {
             version: 1,

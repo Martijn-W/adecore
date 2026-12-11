@@ -750,33 +750,18 @@ function settleLabels(edges: readonly EdgeRoute[], unplaced: ReadonlySet<number>
         return;
     }
 
-    const settled: EdgeLabelBox[] = [];
+    const obstacles: Rect[] = [...nodes, ...groups.map((group) => group.labelBox)];
+    const gap = 4;
+
+    const reserve = (label: EdgeLabelBox): void => {
+        obstacles.push({ x: label.x - gap, y: label.y - gap, w: label.w + 2 * gap, h: label.h + 2 * gap });
+    };
 
     for (const edge of edges) {
         if (edge.label && !unplaced.has(edge.index)) {
-            settled.push(edge.label);
+            reserve(edge.label);
         }
     }
-
-    const staticBoxes: Rect[] = [...nodes, ...groups.map((group) => group.labelBox)];
-
-    const taken = (label: EdgeLabelBox): boolean => {
-        for (let i = 0; i < staticBoxes.length; i++) {
-            if (intersects(staticBoxes[i]!, label)) {
-                return true;
-            }
-        }
-
-        for (let i = 0; i < settled.length; i++) {
-            const other = settled[i]!;
-
-            if (other.x - 4 < label.x + label.w && other.x + other.w + 4 > label.x && other.y - 4 < label.y + label.h && other.y + other.h + 4 > label.y) {
-                return true;
-            }
-        }
-
-        return false;
-    };
 
     for (const edge of edges) {
         const label = edge.label;
@@ -785,11 +770,21 @@ function settleLabels(edges: readonly EdgeRoute[], unplaced: ReadonlySet<number>
             continue;
         }
 
-        for (let step = 0; step < 1000 && taken(label); step++) {
-            label.y += 4;
+        // A label only moves down, so once it clears a box it need never test that box again.
+        // Jump by whole grid steps to preserve the positions of labels that already fit.
+        obstacles.sort((left, right) => left.y - right.y);
+
+        for (const box of obstacles) {
+            if (box.y >= label.y + label.h) {
+                break;
+            }
+
+            if (intersects(box, label)) {
+                label.y += Math.ceil((box.y + box.h - label.y) / gap) * gap;
+            }
         }
 
-        settled.push(label);
+        reserve(label);
     }
 }
 
