@@ -26,9 +26,38 @@ function autoLines(block: MergeBlock): string[] | null {
 }
 
 function runIn(outer: readonly string[], inner: readonly string[]): number {
-    for (let start = 0; start + inner.length <= outer.length; start += 1) {
-        if (inner.every((line, index) => outer[start + index] === line)) {
-            return start;
+    const first = outer.indexOf(inner[0]!);
+
+    if (first < 0 || first + inner.length > outer.length) {
+        return -1;
+    }
+
+    if (inner.every((line, index) => outer[first + index] === line)) {
+        return first;
+    }
+
+    // Repeated lines can start many overlapping runs. KMP keeps the matching suffix after a mismatch.
+    const prefixes = new Uint32Array(inner.length);
+
+    const advance = (matched: number, line: string): number => {
+        while (matched > 0 && inner[matched] !== line) {
+            matched = prefixes[matched - 1]!;
+        }
+
+        return inner[matched] === line ? matched + 1 : 0;
+    };
+
+    for (let i = 1; i < inner.length; i++) {
+        prefixes[i] = advance(prefixes[i - 1]!, inner[i]!);
+    }
+
+    let matched = 0;
+
+    for (let i = first + 1; i < outer.length; i++) {
+        matched = advance(matched, outer[i]!);
+
+        if (matched === inner.length) {
+            return i - matched + 1;
         }
     }
 
@@ -40,7 +69,7 @@ function runIn(outer: readonly string[], inner: readonly string[]): number {
  * what `outer` adds is one `inner` deleted, and taking `outer` would put it back.
  */
 function covers(base: readonly string[], outer: readonly string[], inner: readonly string[]): boolean {
-    if (inner.length === 0) {
+    if (inner.length === 0 || inner.length > outer.length) {
         return false;
     }
 

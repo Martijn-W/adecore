@@ -172,6 +172,34 @@ test('a draft of a block too long to spread into one call', () => {
 });
 
 describe('wandLines', () => {
+    test('overlapping runs match only when every line appears in order', () => {
+        const ours = ['a', 'b', 'a', 'b', 'a', 'b', 'end'];
+        const theirs = ['a', 'b', 'a', 'b', 'end'];
+
+        expect(wandLines({ kind: 'conflict', base: ['old'], ours, theirs })).toEqual(ours);
+        expect(wandLines({ kind: 'conflict', base: ['old'], ours, theirs: [...theirs, 'more'] })).toBeNull();
+    });
+
+    test('a mismatch at the end of a repeated run does not rescan all its prefixes', () => {
+        let reads = 0;
+        const ours = Array<string>(512).fill('}');
+
+        for (let i = 0; i < ours.length; i++) {
+            Object.defineProperty(ours, i, {
+                get() {
+                    reads++;
+
+                    return '}';
+                }
+            });
+        }
+
+        const theirs = [...Array<string>(255).fill('}'), 'end'];
+
+        expect(wandLines({ kind: 'conflict', base: ['old'], ours, theirs })).toBeNull();
+        expect(reads).toBeLessThan(ours.length * 8);
+    });
+
     test('a large superset never restores a line the other side deleted, even after many unrelated additions', () => {
         const base = Array.from({ length: 300 }, (_, index) => `base-${index}`);
         const retained = base.slice(0, -1);
