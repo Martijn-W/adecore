@@ -19,7 +19,7 @@ export function sparkColumns(values: readonly (number | null)[], width: number, 
     const step = values.length === 0 ? 0 : (width + GAP) / values.length;
 
     return values.flatMap((value, index) => {
-        if (value === null) {
+        if (value === null || !Number.isFinite(value)) {
             return [];
         }
 

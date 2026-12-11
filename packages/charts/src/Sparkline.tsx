@@ -27,7 +27,7 @@ export interface SparklineProps {
 /* A small chart without axes, for a row or a tile. Its total is in a tooltip. */
 export function Sparkline({ values, kind = 'line', label, tone = 'accent', format = formatNumber, width = 96, height = 24, className, ref }: SparklineProps) {
     const { t } = useTranslation('charts');
-    const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const total = values.reduce<number>((sum, value) => sum + (value !== null && Number.isFinite(value) ? value : 0), 0);
     const text = t('sparkline', { label, total: format(total) });
     // A line spans the values it has, so a small change reads; columns stand on zero (`sparkColumns`).
     const [low, high] = kind === 'line' ? (finiteBounds(values) ?? [0, 0]) : [0, 0];
@@ -36,7 +36,7 @@ export function Sparkline({ values, kind = 'line', label, tone = 'accent', forma
     const path =
         kind === 'line'
             ? line<number | null>()
-                  .defined((value) => value !== null)
+                  .defined((value) => Number.isFinite(value))
                   .x((_, index) => 1 + index * step)
                   .y((value) => 1 + (high === low ? height / 2 : ((high - value!) / (high - low)) * (height - 2)))(values)
             : null;

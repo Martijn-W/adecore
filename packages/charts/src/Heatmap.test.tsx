@@ -30,6 +30,15 @@ const wrap = (node: ReactNode): ReactNode => <UIProvider i18n={i18n}>{node}</UIP
 
 const heatmap = <Heatmap rows={ROWS} columns={COLUMNS} values={VALUES} label="Events per weekday and hour" valueLabel="Events" />;
 
+test('a visible slice is shaded against the largest value in a million cells', () => {
+    const values = Array<number>(1_000_000).fill(1);
+    values[0] = 50;
+    values[values.length - 1] = 100;
+    const markup = renderToStaticMarkup(wrap(<Heatmap rows={ROWS.slice(0, 1)} columns={COLUMNS} values={[values]} label="Events" valueLabel="Events" />));
+
+    expect(markup).toContain('data-mix="58"');
+});
+
 test('a heatmap is one named stop for the keyboard with every value in a table', () => {
     const markup = renderToStaticMarkup(wrap(heatmap));
     expect(markup).toContain('role="group"');

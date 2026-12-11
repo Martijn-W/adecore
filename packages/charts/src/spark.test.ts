@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 import { sparkColumns } from './spark.ts';
 
+test('a long gap in a million buckets leaves the scale and the final column intact', () => {
+    const values = Array<number | null>(1_000_000).fill(null);
+    values[0] = 4;
+    values[values.length - 1] = 8;
+    const columns = sparkColumns(values, 100, 24);
+
+    expect(columns.map((column) => column.height)).toEqual([12, 24]);
+});
+
 test('the columns of a sparkline fill its width on whole pixels, 2px apart', () => {
     const columns = sparkColumns([4, 0, null, 8], 46, 20);
     expect(columns.map((column) => column.x)).toEqual([0, 12, 36]);

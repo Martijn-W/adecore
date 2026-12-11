@@ -3,7 +3,7 @@ import { UIProvider } from '@adecore/ui';
 import i18next from 'i18next';
 import { type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Chart } from './index.ts';
+import { Chart, Sparkline } from './index.ts';
 import { CHARTS_NAMESPACE, CHARTS_RESOURCES } from './locales.ts';
 
 const i18n = i18next.createInstance();
@@ -25,6 +25,15 @@ const SCORES: Score[] = [
 ];
 
 const wrap = (node: ReactNode): ReactNode => <UIProvider i18n={i18n}>{node}</UIProvider>;
+
+test('a sparkline leaves gaps at missing or non-finite samples without losing its total or scale', () => {
+    for (const kind of ['line', 'bars'] as const) {
+        const render = (values: (number | null)[]) => renderToStaticMarkup(wrap(<Sparkline label="Events" kind={kind} values={values} />));
+        const markup = render([2, NaN, 5, Infinity, 4]);
+        expect(markup).toContain('11 in total');
+        expect(markup).toBe(render([2, null, 5, null, 4]));
+    }
+});
 
 test('a chart is one named stop for the keyboard and says how to move', () => {
     const markup = renderToStaticMarkup(

@@ -9,6 +9,8 @@ test('continuous axes cover a million points', () => {
     expect(continuousXScale('time', values, [0, 200], 5).domain).toEqual([1, 105]);
     expect(pointXScale('linear', values, [0, 200]).domain).toEqual([0, 100]);
     expect(pointXScale('log', values, [0, 200]).domain).toEqual([1, 100]);
+    expect(yScaleOf('linear', null, { include: values }, [120, 0], 5).domain).toEqual([0, 100]);
+    expect(yScaleOf('log', [10, 50], { include: values }, [120, 0], 5).domain).toEqual([1, 100]);
 });
 
 describe('stacking', () => {
