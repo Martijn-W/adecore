@@ -41,6 +41,43 @@ describe('rebaseDrawingElements', () => {
         expect(outcome.ok && ids(outcome.elements)).toEqual(['c', 'a', 'sun', 'b']);
     });
 
+    test('pasted runs follow the last surviving element even when the other side restacks', () => {
+        const mine = [rect('c', 400), rect('a')];
+        const theirs = [rect('first'), rect('a'), rect('next'), rect('b', 200), rect('last'), rect('c', 400), rect('extra')];
+        const outcome = rebaseDrawingElements(base, mine, theirs);
+
+        expect(outcome.ok && ids(outcome.elements)).toEqual(['first', 'c', 'extra', 'a', 'next', 'last']);
+    });
+
+    test('stroke pressure is a change while a missing optional field matches an undefined one', () => {
+        const stroke: DrawingElement = {
+            ...rect('stroke'),
+            kind: 'freehand',
+            points: [
+                [0, 0],
+                [1, 1]
+            ]
+        };
+        const mine: DrawingElement = {
+            ...stroke,
+            points: [
+                [0, 0],
+                [1, 1, 0]
+            ]
+        };
+        const theirs: DrawingElement = {
+            ...stroke,
+            points: [
+                [0, 0],
+                [1, 1, 0.5]
+            ]
+        };
+
+        expect(rebaseDrawingElements([stroke], [mine], [theirs])).toEqual({ ok: false, conflicts: ['stroke'] });
+        expect(rebaseDrawingElements([stroke], [mine], [{ ...structuredClone(stroke), locked: undefined }])).toEqual({ ok: true, elements: [mine] });
+        expect(rebaseDrawingElements([stroke], [{ ...structuredClone(stroke), locked: undefined }], [theirs])).toEqual({ ok: true, elements: [theirs] });
+    });
+
     test('key order is no change', () => {
         const reordered = Object.fromEntries(Object.entries(rect('b', 200)).reverse()) as DrawingElement;
         const outcome = rebaseDrawingElements(base, [rect('a'), reordered, rect('c', 400)], [rect('a'), rect('b', 300), rect('c', 400)]);

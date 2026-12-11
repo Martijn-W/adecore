@@ -2,25 +2,32 @@ import type { DrawingElement } from './protocol.ts';
 
 export type DrawingRebase = { ok: true; elements: DrawingElement[] } | { ok: false; conflicts: string[] };
 
-/* The same value whatever order its keys were written in, so a document read back from disk equals the one sent. */
-function canonical(value: unknown): string {
-    if (Array.isArray(value)) {
-        return `[${value.map(canonical).join(',')}]`;
+/* Saving drops undefined fields and may change key order. Compare in place so a stroke
+   with thousands of points never needs a second, serialized copy. */
+function sameValue(left: unknown, right: unknown): boolean {
+    if (left === right) {
+        return true;
     }
 
-    if (value !== null && typeof value === 'object') {
-        const entries = Object.entries(value as Record<string, unknown>)
-            .filter(([, entry]) => entry !== undefined)
-            .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
-
-        return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`).join(',')}}`;
+    if (Array.isArray(left) || Array.isArray(right)) {
+        return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((value, i) => sameValue(value, right[i]));
     }
 
-    return JSON.stringify(value);
+    if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+        return false;
+    }
+
+    const before = left as Record<string, unknown>;
+    const after = right as Record<string, unknown>;
+
+    return (
+        Object.keys(before).every((key) => sameValue(before[key], after[key])) &&
+        Object.keys(after).every((key) => after[key] === undefined || Object.hasOwn(before, key))
+    );
 }
 
-function byId(elements: readonly DrawingElement[]): Map<string, { element: DrawingElement; text: string }> {
-    return new Map(elements.map((element) => [element.id, { element, text: canonical(element) }]));
+function byId(elements: readonly DrawingElement[]): Map<string, DrawingElement> {
+    return new Map(elements.map((element) => [element.id, element]));
 }
 
 function restacked(base: readonly DrawingElement[], side: readonly DrawingElement[]): boolean {
@@ -47,13 +54,12 @@ export function rebaseDrawingElements(base: readonly DrawingElement[], mine: rea
     const conflicts: string[] = [];
 
     for (const id of ids) {
-        const original = baseById.get(id)?.text;
+        const original = baseById.get(id);
         const ours = mineById.get(id);
         const their = theirsById.get(id);
-        const oursChanged = ours?.text !== original;
-        const theirsChanged = their?.text !== original;
+        const oursChanged = !sameValue(ours, original);
 
-        if (oursChanged && theirsChanged && ours?.text !== their?.text) {
+        if (oursChanged && !sameValue(their, original) && !sameValue(ours, their)) {
             conflicts.push(id);
 
             continue;
@@ -62,7 +68,7 @@ export function rebaseDrawingElements(base: readonly DrawingElement[], mine: rea
         const kept = oursChanged ? ours : their;
 
         if (kept !== undefined) {
-            resolved.set(id, kept.element);
+            resolved.set(id, kept);
         }
     }
 
@@ -72,21 +78,40 @@ export function rebaseDrawingElements(base: readonly DrawingElement[], mine: rea
 
     const mineLeads = restacked(base, mine) && !restacked(base, theirs);
     const [leading, following] = mineLeads ? [mine, theirs] : [theirs, mine];
-    const order = leading.map((element) => element.id).filter((id) => resolved.has(id));
-    const placed = new Set(order);
-    // The last element before this one on the following side that has a place, which it goes just above.
+    const anchors = mineLeads ? mineById : theirsById;
+    const above = new Map<string | undefined, DrawingElement[]>();
     let below: string | undefined;
 
-    for (const element of following) {
-        if (!placed.has(element.id) && resolved.has(element.id)) {
-            order.splice(below === undefined ? 0 : order.indexOf(below) + 1, 0, element.id);
-            placed.add(element.id);
+    // Group an entire paste by its last surviving neighbor before walking the new stack.
+    for (const { id } of following) {
+        const element = resolved.get(id);
+
+        if (!element) {
+            continue;
         }
 
-        if (placed.has(element.id)) {
-            below = element.id;
+        if (anchors.has(id)) {
+            below = id;
+        } else {
+            const additions = above.get(below) ?? [];
+            additions.push(element);
+            above.set(below, additions);
         }
     }
 
-    return { ok: true, elements: order.flatMap((id) => resolved.get(id) ?? []) };
+    const elements = above.get(undefined) ?? [];
+
+    for (const { id } of leading) {
+        const element = resolved.get(id);
+
+        if (element) {
+            elements.push(element);
+
+            for (const addition of above.get(id) ?? []) {
+                elements.push(addition);
+            }
+        }
+    }
+
+    return { ok: true, elements };
 }
