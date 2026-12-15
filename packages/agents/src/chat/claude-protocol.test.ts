@@ -617,6 +617,46 @@ describe('ClaudeProtocol', () => {
         expect(subagent()?.summary).toBe('INTERIM-FINISHED');
     });
 
+    test("ends a subagent's own background work on its notification, so none stays running", () => {
+        const protocol = new ClaudeProtocol();
+        const thread = fixtureThread('owned-fixture');
+        const projector = new ThreadProjector(thread, { providerName: 'Claude' });
+        const frames = interimCapture.frames as ReadonlyArray<Record<string, unknown>>;
+        const owned = new Set(frames.filter((frame) => frame.owned_by_subagent === true).map((frame) => frame.task_id as string));
+        const running = new Set<string>();
+        const atNotification: Array<{ taskId: string; stillRunning: boolean; subagent: string | undefined }> = [];
+
+        for (const frame of frames) {
+            for (const event of protocol.handle(frame)) {
+                projector.project(1, event);
+
+                if (event.type === 'background.started') {
+                    running.add(event.taskId);
+                } else if (event.type === 'background.ended') {
+                    running.delete(event.taskId);
+                }
+            }
+
+            if (frame.subtype === 'task_notification' && owned.has(frame.task_id as string)) {
+                const subagent = thread.list().find((item): item is ChatSubagentItem => item.kind === 'subagent');
+                atNotification.push({ taskId: frame.task_id as string, stillRunning: running.has(frame.task_id as string), subagent: subagent?.status });
+            }
+        }
+
+        /*
+         * Claude Code 2.1.318 wakes the subagent for these, never the main agent. The last one ends while the
+         * subagent rests between runs, so the chat waits for a report from the main agent; the turn the
+         * subagent's own last notification opens is that report.
+         */
+        expect(owned).toEqual(new Set(['bbnj1hc9l', 'bs7m1556x']));
+        expect(atNotification).toEqual([
+            { taskId: 'bs7m1556x', stillRunning: false, subagent: 'running' },
+            { taskId: 'bbnj1hc9l', stillRunning: false, subagent: 'done' }
+        ]);
+        expect(frames.at(-1)).toMatchObject({ type: 'result', origin: { kind: 'task-notification' } });
+        expect(running.size).toBe(0);
+    });
+
     test('a subagent that stopped with work of its own running settles once that work ends without waking it', () => {
         const protocol = new ClaudeProtocol();
         const child = { task_id: 'bchild', parent_task_id: 'aagent', task_type: 'local_bash' };
