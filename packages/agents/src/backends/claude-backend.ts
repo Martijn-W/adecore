@@ -322,13 +322,13 @@ export class ClaudeBackend implements ChatBackend {
         this.inputBroken = false;
         const running = query({ prompt: input, options });
         this.query = running;
+        this.silenced = false;
         this.pumping = this.pump(running);
     }
 
     sendTurn(input: TurnInput): void {
         const promptId = input.promptId ?? randomUUID();
         this.active = true;
-        this.silenced = false;
         this.turnPromptId = promptId;
         this.protocol.beginPrompt(promptId);
         this.push(this.userMessage(input, promptId));
@@ -716,6 +716,13 @@ export class ClaudeBackend implements ChatBackend {
 
     private dispatch(events: BackendEvent[]): void {
         for (const event of events) {
+            // Before the turn's own state, since a message sent after the watchdog already holds it.
+            if (event.type === 'turn.done' && this.silenced) {
+                this.silenced = false;
+
+                continue;
+            }
+
             if (event.type === 'tool.started' && event.parentRef === null) {
                 this.runningCalls.add(event.ref);
             } else if (event.type === 'tool.done') {
@@ -730,12 +737,6 @@ export class ClaudeBackend implements ChatBackend {
             }
 
             this.watchSilence();
-
-            if (event.type === 'turn.done' && this.silenced) {
-                this.silenced = false;
-
-                continue;
-            }
 
             if (event.type === 'turn.done' && this.interrupted) {
                 this.interrupted = false;

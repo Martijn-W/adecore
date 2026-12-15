@@ -1275,6 +1275,25 @@ describe('a turn the CLI goes silent in', () => {
         await run.backend.dispose();
     });
 
+    test('leaves the result of its interrupt to the failed turn, also when the next message went out before it came', async () => {
+        const clock = new ManualClock();
+        const run = open(fakeClaude, { clock });
+        await run.backend.start();
+        run.backend.sendTurn(turn('slow', 'p1'));
+        await until(() => run.events.some((event) => event.type === 'turn.accepted'));
+        await quiet(run.events);
+
+        clock.advance(SILENT_TURN_MS);
+        expect(run.events.at(-1)).toEqual(silentTurn);
+        run.backend.sendTurn(turn('hello', 'p2'));
+
+        await until(() => doneTurns(run.events) === 2);
+        await quiet(run.events);
+        expect(doneTurns(run.events)).toBe(2);
+        expect(run.events.findLast((event) => event.type === 'turn.done')).toMatchObject({ state: 'done' });
+        await run.backend.dispose();
+    });
+
     test('waits again from every frame, also a keep-alive, and rejects a steer it still held', async () => {
         const clock = new ManualClock();
         const script = scripted();
