@@ -317,6 +317,21 @@ export class ChatStore {
         return typeof id === 'string' || id === null ? id : undefined;
     }
 
+    /*
+     * The info `read` would give, by the last info its log wrote or else the info its record starts
+     * with, so a reader of the info alone validates no thread. Falls back to `read` when neither parses.
+     */
+    async readInfo(chatId: string): Promise<ChatInfo | null> {
+        const cheap = lastLoggedInfo((await readOrNull(this.logPath(chatId))) ?? '') ?? (await leadingInfo(join(this.dir, recordFileName(chatId))));
+        const parsed = ChatInfoSchema.safeParse(cheap);
+
+        if (parsed.success) {
+            return parsed.data;
+        }
+
+        return (await this.read(chatId))?.info ?? null;
+    }
+
     private async readSnapshot(chatId: string): Promise<z.infer<typeof RecordSchema> | typeof UNREADABLE | null> {
         const raw = await readOrNull(join(this.dir, recordFileName(chatId)));
 

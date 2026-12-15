@@ -191,6 +191,25 @@ describe('ChatStore', () => {
         expect(await store.agentSessionId('missing')).toBeUndefined();
     });
 
+    test('reads the info of a chat by its last logged info or the head of its record', async () => {
+        const path = join(store.dir, 'chat.json');
+        await store.write('chat', info({ status: 'idle' }), [user('u1', 'hi')], { seq: 1, resetSeq: 0 });
+        // A broken thread behind the info shows that nothing past the info was parsed.
+        await writeFile(path, `${JSON.stringify({ info: info({ model: 'from-record' }) }).slice(0, -1)},"items":[{"broken`);
+
+        expect((await store.readInfo('chat'))?.model).toBe('from-record');
+
+        logEvents([{ type: 'info', info: info({ model: 'from-log' }) }], 1);
+
+        expect((await store.readInfo('chat'))?.model).toBe('from-log');
+
+        await rm(store.logPath('chat'));
+        await writeFile(path, JSON.stringify({ items: [user('u1', 'hi')], info: info({ model: 'late' }) }));
+
+        expect((await store.readInfo('chat'))?.model).toBe('late');
+        expect(await store.readInfo('missing')).toBeNull();
+    });
+
     test('leaves a chat to a full read when its log says more or its record starts otherwise', async () => {
         await store.write('chat', info(), [], { seq: 1, resetSeq: 0 });
 

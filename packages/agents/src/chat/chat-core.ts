@@ -426,7 +426,7 @@ export class ChatCore {
             claudeProjectsDir: this.claudeProjectsDir,
             claudeProjectsDirOf: (info) => this.claudeProjectsDirOf(info),
             sourceOf: (info) => this.providers.get(info.provider).subagentSource,
-            chatInfo: async (chatId) => (await this.readChat(chatId))?.info ?? null,
+            chatInfo: (chatId) => this.readChatInfo(chatId),
             chat: (chatId) => {
                 const session = this.chats.get(chatId);
 
@@ -567,6 +567,18 @@ export class ChatCore {
         const stored = await this.store?.read(chatId);
 
         return stored ? { info: stored.info, items: stored.items } : null;
+    }
+
+    /* The info `readChat` would give, without validating the thread of a chat that is not in memory. */
+    async readChatInfo(chatId: string): Promise<ChatInfo | null> {
+        await this.loaded(chatId);
+        const session = this.chats.get(chatId);
+
+        if (session) {
+            return session.info;
+        }
+
+        return (await this.store?.readInfo(chatId)) ?? null;
     }
 
     /*
