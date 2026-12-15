@@ -11,6 +11,7 @@ import resumedTaskCapture from '../chat/fixtures/claude-2.1.285-resume-task-noti
 import goalCapture from '../chat/fixtures/claude-2.1.296-goal.json';
 import interimCapture from '../chat/fixtures/claude-2.1.318-interim-subagent.json';
 import compact319Capture from '../chat/fixtures/claude-2.1.319-resume-direct-compact.json';
+import steerLongCommandCapture from '../chat/fixtures/claude-2.1.336-steer-long-command.json';
 import { FAKE_CLAUDE_VERSION, fakeClaude } from '../testing/fake-claude.ts';
 import { inProcess, type FakeCli, type FakeIo, type InProcessCli } from '../testing/fake-cli.ts';
 import { ManualClock } from '../testing/manual-clock.ts';
@@ -545,6 +546,45 @@ describe('the Claude backend', () => {
         await until(() => doneTurns(run.events) === 1);
         expect(run.events.filter((event) => event.type === 'turn.done')).toMatchObject([{ promptId: 'original', state: 'done' }]);
         expect(await run.backend.steerTurn(turn('too late'))).toBe(false);
+        await run.backend.dispose();
+    });
+
+    test('a steer sent while a foreground command runs settles only once the command ended, in the same turn, on Claude Code 2.1.336', async () => {
+        const frames = steerLongCommandCapture.frames as ReadonlyArray<Record<string, unknown>>;
+        const steerQueued = frames.findIndex((frame) => frame.type === 'command_lifecycle' && frame.command_uuid === 'p-steer');
+        const steerEcho = frames.findIndex((frame) => frame.type === 'user' && frame.uuid === 'p-steer');
+        const script = scripted();
+        const run = open(script.cli);
+        await run.backend.start();
+        run.backend.sendTurn(turn('run the loop', 'p-first'));
+        await until(() => script.users().length === 1);
+
+        for (const frame of frames.slice(0, steerQueued)) {
+            script.out(frame);
+        }
+
+        const settled: boolean[] = [];
+        const steering = run.backend.steerTurn(turn('also say BANANA', 'p-steer')).then((value) => settled.push(value));
+
+        // The CLI queues it and lets the command run its 40 seconds: its end and its result come before the echo.
+        for (const frame of frames.slice(steerQueued, steerEcho)) {
+            script.out(frame);
+        }
+
+        await quiet(run.events);
+        expect(settled).toEqual([]);
+        expect(run.events.filter((event) => event.type === 'tool.done')).toHaveLength(1);
+
+        for (const frame of frames.slice(steerEcho)) {
+            script.out(frame);
+        }
+
+        await steering;
+        await until(() => doneTurns(run.events) === 1);
+        await quiet(run.events);
+        expect(settled).toEqual([true]);
+        expect(run.events.filter((event) => event.type === 'text.done').map((event) => event.type === 'text.done' && event.text)).toEqual(['DONE BANANA']);
+        expect(run.events.filter((event) => event.type === 'turn.done')).toMatchObject([{ promptId: 'p-first', state: 'done' }]);
         await run.backend.dispose();
     });
 

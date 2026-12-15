@@ -1,0 +1,393 @@
+{
+    "version": "Claude Code 2.1.336",
+    "capturedAt": "2026-12-15",
+    "source": "Recorded with tee-cli.ts in front of Claude Code 2.1.336 through ADE CORE's ClaudeBackend in full access, Sonnet 5.5 as the main model and `advisorModel: \"opus\"` in the throwaway folder's `.claude/settings.json` (a second `--settings` on the command line replaces the backend's own, so it cannot go there). The prompt asks for one advisor call. The advisor is a server-side tool: one assistant message (`msg_...`) carries a `server_tool_use` named `advisor` with empty input, then an `advisor_tool_result` whose content is an `advisor_redacted_result` (its `encrypted_content` is shortened here), then the text. No tool_result or user frame comes between them. The advisor's own tokens are an `advisor_message` iteration in the result's usage, under its model, and its cost is part of `total_cost_usd`. Stream events, rate limits, control traffic, hooks, status and init are left out.",
+    "frames": [
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-first",
+            "state": "queued",
+            "uuid": "9424d013-c26c-4945-8d95-cd1a946824f2",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:33:17.925Z"
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-first",
+            "state": "started",
+            "uuid": "7fa26f31-3451-4d46-8ece-42d32006dbb2",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:33:17.927Z"
+        },
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Call your server-side `advisor` tool once now (it takes no input) to check whether 97 is prime, then reply in one sentence with what it said."
+                    }
+                ]
+            },
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "parent_tool_use_id": null,
+            "uuid": "p-first",
+            "timestamp": "2026-12-15T10:33:17.962Z",
+            "isReplay": true
+        },
+        {
+            "type": "assistant",
+            "message": {
+                "model": "claude-sonnet-5-5",
+                "id": "msg_011Ci3MqowE4nEPW6RvW2tgp",
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "server_tool_use",
+                        "id": "srvtoolu_01GMqvqBpwSfeggb4A7jZujs",
+                        "name": "advisor",
+                        "input": {},
+                        "caller": {
+                            "type": "direct"
+                        }
+                    }
+                ],
+                "container": null,
+                "stop_reason": null,
+                "stop_sequence": null,
+                "stop_details": null,
+                "usage": {
+                    "input_tokens": 2,
+                    "cache_creation_input_tokens": 28502,
+                    "cache_read_input_tokens": 13509,
+                    "cache_creation": {
+                        "ephemeral_5m_input_tokens": 0,
+                        "ephemeral_1h_input_tokens": 28502
+                    },
+                    "output_tokens": 16,
+                    "service_tier": "standard",
+                    "inference_geo": "global",
+                    "speed": "standard"
+                },
+                "input_transformations": [],
+                "diagnostics": null,
+                "context_management": null
+            },
+            "parent_tool_use_id": null,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "f75cc21d-5f02-4cc6-864a-d61b5d8154a6",
+            "timestamp": "2026-12-15T10:33:19.119Z",
+            "request_id": "req_011Ci3MqosWHFeoYNFGwGRxD",
+            "user_message_uuid": "p-first",
+            "user_message_uuids": ["p-first"]
+        },
+        {
+            "type": "assistant",
+            "message": {
+                "model": "claude-sonnet-5-5",
+                "id": "msg_011Ci3MqowE4nEPW6RvW2tgp",
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "advisor_tool_result",
+                        "tool_use_id": "srvtoolu_01GMqvqBpwSfeggb4A7jZujs",
+                        "content": {
+                            "type": "advisor_redacted_result",
+                            "encrypted_content": "<encrypted advisor result>"
+                        }
+                    }
+                ],
+                "container": null,
+                "stop_reason": null,
+                "stop_sequence": null,
+                "stop_details": null,
+                "usage": {
+                    "input_tokens": 2,
+                    "cache_creation_input_tokens": 28502,
+                    "cache_read_input_tokens": 13509,
+                    "cache_creation": {
+                        "ephemeral_5m_input_tokens": 0,
+                        "ephemeral_1h_input_tokens": 28502
+                    },
+                    "output_tokens": 16,
+                    "service_tier": "standard",
+                    "inference_geo": "global",
+                    "speed": "standard"
+                },
+                "input_transformations": [],
+                "diagnostics": null,
+                "context_management": null
+            },
+            "parent_tool_use_id": null,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "8a217ca9-f784-481e-9648-922db8a61385",
+            "timestamp": "2026-12-15T10:33:24.330Z",
+            "request_id": "req_011Ci3MqosWHFeoYNFGwGRxD"
+        },
+        {
+            "type": "assistant",
+            "message": {
+                "model": "claude-sonnet-5-5",
+                "id": "msg_011Ci3MqowE4nEPW6RvW2tgp",
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "De advisor bevestigde dat 97 een priemgetal is, omdat 2, 3, 5 en 7 het getal niet delen."
+                    }
+                ],
+                "container": null,
+                "stop_reason": null,
+                "stop_sequence": null,
+                "stop_details": null,
+                "usage": {
+                    "input_tokens": 2,
+                    "cache_creation_input_tokens": 28502,
+                    "cache_read_input_tokens": 13509,
+                    "cache_creation": {
+                        "ephemeral_5m_input_tokens": 0,
+                        "ephemeral_1h_input_tokens": 28502
+                    },
+                    "output_tokens": 16,
+                    "service_tier": "standard",
+                    "inference_geo": "global",
+                    "speed": "standard"
+                },
+                "input_transformations": [],
+                "diagnostics": null,
+                "context_management": null
+            },
+            "parent_tool_use_id": null,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "5ded1868-cef8-4e37-b413-1999b1851d27",
+            "timestamp": "2026-12-15T10:33:24.338Z",
+            "request_id": "req_011Ci3MqosWHFeoYNFGwGRxD"
+        },
+        {
+            "duration_api_ms": 8101,
+            "stop_reason": "end_turn",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "total_cost_usd": 0.3047579,
+            "usage": {
+                "input_tokens": 4,
+                "cache_creation_input_tokens": 28785,
+                "cache_read_input_tokens": 55520,
+                "output_tokens": 74,
+                "output_tokens_details": {
+                    "thinking_tokens": 0
+                },
+                "server_tool_use": {
+                    "web_search_requests": 0,
+                    "web_fetch_requests": 0
+                },
+                "service_tier": "standard",
+                "cache_creation": {
+                    "ephemeral_1h_input_tokens": 28502,
+                    "ephemeral_5m_input_tokens": 0
+                },
+                "inference_geo": "global",
+                "iterations": [
+                    {
+                        "input_tokens": 2,
+                        "output_tokens": 26,
+                        "cache_read_input_tokens": 13509,
+                        "cache_creation_input_tokens": 28502,
+                        "cache_creation": {
+                            "ephemeral_5m_input_tokens": 0,
+                            "ephemeral_1h_input_tokens": 28502
+                        },
+                        "type": "message"
+                    },
+                    {
+                        "input_tokens": 43594,
+                        "output_tokens": 455,
+                        "cache_read_input_tokens": 0,
+                        "cache_creation_input_tokens": 0,
+                        "cache_creation": {
+                            "ephemeral_5m_input_tokens": 0,
+                            "ephemeral_1h_input_tokens": 0
+                        },
+                        "type": "advisor_message",
+                        "model": "claude-opus-5-5"
+                    },
+                    {
+                        "input_tokens": 2,
+                        "output_tokens": 48,
+                        "cache_read_input_tokens": 42011,
+                        "cache_creation_input_tokens": 283,
+                        "cache_creation": {
+                            "ephemeral_5m_input_tokens": 283,
+                            "ephemeral_1h_input_tokens": 0
+                        },
+                        "type": "message"
+                    }
+                ],
+                "speed": "standard",
+                "fallback_credit": null
+            },
+            "modelUsage": {
+                "claude-haiku-5-5": {
+                    "inputTokens": 1194,
+                    "outputTokens": 294,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.00026639999999999997,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 272,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "canonicalModel": "claude-haiku-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                },
+                "claude-sonnet-5-5": {
+                    "inputTokens": 4,
+                    "outputTokens": 74,
+                    "cacheReadInputTokens": 55520,
+                    "cacheCreationInputTokens": 28785,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.1210155,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 28502,
+                    "canonicalModel": "claude-sonnet-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                },
+                "claude-opus-5-5": {
+                    "inputTokens": 43594,
+                    "outputTokens": 455,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.183476,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "canonicalModel": "claude-opus-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                }
+            },
+            "permission_denials": [],
+            "terminal_reason": "completed",
+            "fast_mode_state": "off",
+            "fast_mode_disabled_reason": "sdk_opt_in_required",
+            "subagent_stats": {
+                "spawned": 0,
+                "requested": {
+                    "background": 0,
+                    "foreground": 0,
+                    "unset": 0
+                },
+                "started_in_background": 0,
+                "max_depth": 0,
+                "spawned_by_subagents": 0,
+                "completed": 0,
+                "failed": 0,
+                "killed": {
+                    "parent": 0,
+                    "user": 0,
+                    "system": 0
+                },
+                "refused": {
+                    "depth_limit": 0,
+                    "concurrency_limit": 0,
+                    "budget": 0
+                },
+                "by_type": {}
+            },
+            "safety_stops": 0,
+            "is_error": false,
+            "num_turns": 1,
+            "subtype": "success",
+            "api_error_status": null,
+            "result": "De advisor bevestigde dat 97 een priemgetal is, omdat 2, 3, 5 en 7 het getal niet delen.",
+            "ttft_ms": 1192,
+            "type": "result",
+            "duration_ms": 6433,
+            "uuid": "3ea9a491-ab9f-4aff-a5be-66b45aa43e48",
+            "begun_message_ids": ["msg_011Ci3MqowE4nEPW6RvW2tgp"],
+            "ttft_stream_ms": 928,
+            "time_to_request_ms": 60,
+            "first_content_frame_ms": 932,
+            "user_message_uuid": "p-first",
+            "user_message_uuids": ["p-first"],
+            "request_sent_wall_ms": 1797330797988,
+            "first_request_input_tokens": 42013,
+            "first_request_cache_read_input_tokens": 13509,
+            "queued_turn_count": 0,
+            "result_index": 0,
+            "model_usage_since_last_result": {
+                "claude-haiku-5-5": {
+                    "inputTokens": 1194,
+                    "outputTokens": 294,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.00026639999999999997,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 272,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "canonicalModel": "claude-haiku-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                },
+                "claude-sonnet-5-5": {
+                    "inputTokens": 4,
+                    "outputTokens": 74,
+                    "cacheReadInputTokens": 55520,
+                    "cacheCreationInputTokens": 28785,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.1210155,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 28502,
+                    "canonicalModel": "claude-sonnet-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                },
+                "claude-opus-5-5": {
+                    "inputTokens": 43594,
+                    "outputTokens": 455,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.183476,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "canonicalModel": "claude-opus-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                }
+            },
+            "credential_expires_at": "2027-01-07T23:27:23.857Z",
+            "written_at": "2026-12-15T10:33:24.363Z"
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-first",
+            "state": "completed",
+            "uuid": "a7805574-e96f-49bc-ae69-c3ed8d73331e",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:33:24.364Z"
+        }
+    ]
+}

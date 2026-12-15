@@ -1,0 +1,703 @@
+{
+    "version": "Antigravity CLI 1.5.31, `agy acp`",
+    "capturedAt": "2026-12-15",
+    "source": "Recorded with tee-cli.ts in front of `agy acp` 1.5.31, driven by ADE CORE's Antigravity provider in supervised mode in a throwaway git folder. The prompt starts `sleep 6 && echo bg-done` as a daemon command (allowed at once), then asks to run `echo second-step`, whose permission is held for 20 s. The daemon command completes 1.4 s into that wait, as a `tool_call_update` completed inside the open prompt; agy wakes for it in no turn of its own, then or after, and the model reads its result in the same prompt once the second call is allowed. The prompt ends with `end_turn`; nothing came in the 25 s after. Thought chunks and the command list are left out, the models and modes of `session/new` too. `t` is milliseconds from the start, `dir` is `in` for what went to agy.",
+    "frames": [
+        {
+            "t": 3,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": 2,
+                    "clientCapabilities": {
+                        "fs": {
+                            "readTextFile": false,
+                            "writeTextFile": false
+                        },
+                        "terminal": false,
+                        "subagents": {},
+                        "auth": {
+                            "terminal": true
+                        }
+                    },
+                    "clientInfo": {
+                        "name": "agents",
+                        "title": "Agents",
+                        "version": "0.1.0"
+                    },
+                    "info": {
+                        "name": "agents",
+                        "title": "Agents",
+                        "version": "0.1.0"
+                    },
+                    "capabilities": {
+                        "auth": {
+                            "terminal": {}
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 55,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "result": {
+                    "protocolVersion": 1,
+                    "agentCapabilities": {
+                        "loadSession": true,
+                        "load_session": true,
+                        "promptCapabilities": {
+                            "image": true,
+                            "audio": true,
+                            "embeddedContext": true
+                        },
+                        "sessionCapabilities": {
+                            "resume": {},
+                            "close": {},
+                            "load": {},
+                            "list": {},
+                            "additionalDirectories": {},
+                            "fork": {}
+                        },
+                        "session_capabilities": {
+                            "resume": {},
+                            "close": {},
+                            "load": {},
+                            "list": {},
+                            "additionalDirectories": {},
+                            "fork": {}
+                        },
+                        "mcpCapabilities": {
+                            "http": true
+                        },
+                        "mcp_capabilities": {
+                            "http": true
+                        },
+                        "auth": {
+                            "logout": {}
+                        },
+                        "_meta": {
+                            "antigravity": {
+                                "tier": true,
+                                "systemPrompt": {
+                                    "append": true
+                                },
+                                "autoReview": true,
+                                "turnUsage": true
+                            }
+                        }
+                    },
+                    "agentInfo": {
+                        "name": "Antigravity ACP Server",
+                        "version": "1.5.31"
+                    },
+                    "authMethods": [
+                        {
+                            "id": "oauth-personal",
+                            "name": "Continue with Google",
+                            "description": "Log in with your Google account"
+                        },
+                        {
+                            "id": "gemini-api-key",
+                            "name": "Gemini API key",
+                            "description": "Use an API key with Gemini Developer API"
+                        },
+                        {
+                            "id": "agent-platform",
+                            "name": "Gemini Enterprise Agent Platform",
+                            "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials"
+                        },
+                        {
+                            "id": "terminal-login",
+                            "name": "Log in from the terminal",
+                            "description": "Log in with your Google account by pasting a code in a terminal; works over SSH",
+                            "type": "terminal",
+                            "args": ["--login"]
+                        }
+                    ]
+                },
+                "id": 1
+            }
+        },
+        {
+            "t": 57,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "session/new",
+                "params": {
+                    "cwd": "/tmp/capture",
+                    "mcpServers": []
+                }
+            }
+        },
+        {
+            "t": 1817,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "result": {
+                    "sessionId": "id-1"
+                },
+                "id": 2
+            }
+        },
+        {
+            "t": 1821,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "session/prompt",
+                "params": {
+                    "sessionId": "id-1",
+                    "prompt": [
+                        {
+                            "type": "text",
+                            "text": "Do these two steps in order. 1) Start `sleep 6 && echo bg-done` as a background daemon command (IsDaemon true) and do not wait for it. 2) Right after, run `echo second-step` in the foreground. Then reply with the output of step 2 only."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "t": 1836,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 0,
+                        "size": 1048576
+                    }
+                }
+            }
+        },
+        {
+            "t": 3103,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "session_info_update",
+                        "title": "Background Daemon Execution and Output"
+                    }
+                }
+            }
+        },
+        {
+            "t": 8614,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 11680,
+                        "size": 1048576,
+                        "_meta": {
+                            "antigravity": {
+                                "turnUsage": {
+                                    "inputTokens": 11439,
+                                    "outputTokens": 241,
+                                    "cachedReadTokens": 0,
+                                    "cachedWriteTokens": 0,
+                                    "thoughtTokens": 190,
+                                    "totalTokens": 11680
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 8616,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "call_2296708249388973137",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        },
+                        "status": "in_progress",
+                        "kind": "execute",
+                        "title": "sleep 6 && echo bg-done",
+                        "rawInput": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 8620,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_2296708249388973137",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        },
+                        "status": "pending",
+                        "kind": "execute",
+                        "title": "sleep 6 && echo bg-done",
+                        "rawInput": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 8620,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/request_permission",
+                "params": {
+                    "sessionId": "id-1",
+                    "toolCall": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "call_2296708249388973137",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        },
+                        "status": "pending",
+                        "kind": "execute",
+                        "title": "sleep 6 && echo bg-done",
+                        "rawInput": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        }
+                    },
+                    "options": [
+                        {
+                            "optionId": "allow",
+                            "name": "Allow",
+                            "kind": "allow_once"
+                        },
+                        {
+                            "optionId": "deny",
+                            "name": "Deny",
+                            "kind": "reject_once"
+                        }
+                    ]
+                },
+                "id": "1"
+            }
+        },
+        {
+            "t": 8622,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": "1",
+                "result": {
+                    "outcome": {
+                        "outcome": "selected",
+                        "optionId": "allow"
+                    }
+                }
+            }
+        },
+        {
+            "t": 8623,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_2296708249388973137",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        },
+                        "status": "in_progress",
+                        "kind": "execute",
+                        "title": "sleep 6 && echo bg-done",
+                        "rawInput": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 13232,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 11869,
+                        "size": 1048576,
+                        "_meta": {
+                            "antigravity": {
+                                "turnUsage": {
+                                    "inputTokens": 14066,
+                                    "outputTokens": 301,
+                                    "cachedReadTokens": 9182,
+                                    "cachedWriteTokens": 0,
+                                    "thoughtTokens": 208,
+                                    "totalTokens": 23549
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 13234,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "call_4191474616161247877",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        },
+                        "status": "in_progress",
+                        "kind": "execute",
+                        "title": "echo second-step",
+                        "rawInput": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 13235,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_4191474616161247877",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        },
+                        "status": "pending",
+                        "kind": "execute",
+                        "title": "echo second-step",
+                        "rawInput": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 13235,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/request_permission",
+                "params": {
+                    "sessionId": "id-1",
+                    "toolCall": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "call_4191474616161247877",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        },
+                        "status": "pending",
+                        "kind": "execute",
+                        "title": "echo second-step",
+                        "rawInput": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        }
+                    },
+                    "options": [
+                        {
+                            "optionId": "allow",
+                            "name": "Allow",
+                            "kind": "allow_once"
+                        },
+                        {
+                            "optionId": "deny",
+                            "name": "Deny",
+                            "kind": "reject_once"
+                        }
+                    ]
+                },
+                "id": "2"
+            }
+        },
+        {
+            "t": 14644,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_2296708249388973137",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        },
+                        "status": "completed",
+                        "kind": "execute",
+                        "title": "sleep 6 && echo bg-done",
+                        "rawInput": {
+                            "CommandLine": "sleep 6 && echo bg-done",
+                            "IsDaemon": true,
+                            "WaitMsBeforeAsync": 500,
+                            "toolSummary": "Background daemon sleep command"
+                        },
+                        "rawOutput": {
+                            "output": "Duration: 6s\nCommand exited with code 0.\n\nCommand output:\nbg-done\r\n",
+                            "exit_code": 0
+                        },
+                        "content": [
+                            {
+                                "type": "content",
+                                "content": {
+                                    "type": "text",
+                                    "text": "Duration: 6s\nCommand exited with code 0.\n\nCommand output:\nbg-done\r\n"
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "t": 33239,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": "2",
+                "result": {
+                    "outcome": {
+                        "outcome": "selected",
+                        "optionId": "allow"
+                    }
+                }
+            }
+        },
+        {
+            "t": 33242,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_4191474616161247877",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        },
+                        "status": "in_progress",
+                        "kind": "execute",
+                        "title": "echo second-step",
+                        "rawInput": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 33262,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_4191474616161247877",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        },
+                        "status": "completed",
+                        "kind": "execute",
+                        "title": "echo second-step",
+                        "rawInput": {
+                            "CommandLine": "echo second-step",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Foreground echo command"
+                        },
+                        "rawOutput": {
+                            "output": "Command exited with code 0.\n\nCommand output:\nsecond-step\r\n",
+                            "exit_code": 0
+                        },
+                        "content": [
+                            {
+                                "type": "content",
+                                "content": {
+                                    "type": "text",
+                                    "text": "Command exited with code 0.\n\nCommand output:\nsecond-step\r\n"
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "t": 38066,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": {
+                            "type": "text",
+                            "text": "second-step"
+                        },
+                        "messageId": "step-6"
+                    }
+                }
+            }
+        },
+        {
+            "t": 38231,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 12175,
+                        "size": 1048576,
+                        "_meta": {
+                            "antigravity": {
+                                "turnUsage": {
+                                    "inputTokens": 16448,
+                                    "outputTokens": 334,
+                                    "cachedReadTokens": 18942,
+                                    "cachedWriteTokens": 0,
+                                    "thoughtTokens": 237,
+                                    "totalTokens": 35724
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 38240,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "result": {
+                    "stopReason": "end_turn",
+                    "usage": {
+                        "inputTokens": 16448,
+                        "outputTokens": 334,
+                        "cachedReadTokens": 18942,
+                        "cachedWriteTokens": 0,
+                        "thoughtTokens": 237,
+                        "totalTokens": 35724
+                    }
+                },
+                "id": 3
+            }
+        }
+    ]
+}

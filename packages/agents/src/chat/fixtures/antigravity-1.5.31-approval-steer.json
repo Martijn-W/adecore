@@ -1,0 +1,510 @@
+{
+    "version": "Antigravity CLI 1.5.31, `agy acp`",
+    "capturedAt": "2026-12-15",
+    "source": "Recorded with tee-cli.ts in front of `agy acp` 1.5.31, driven by ADE CORE's Antigravity provider in supervised mode in a throwaway git folder. The prompt runs `echo approved-run`, which agy asks to allow. 3 s into the open `session/request_permission` the backend steers with a second `session/prompt`; agy refuses it at once with -32603 (the running prompt waits on a permission or question answer) and the first prompt runs on. 8 s later the call is allowed, the command runs and the first prompt ends with `end_turn`. Thought chunks and the command list are left out, the models and modes of `session/new` too. `t` is milliseconds from the start, `dir` is `in` for what went to agy.",
+    "frames": [
+        {
+            "t": 3,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": 2,
+                    "clientCapabilities": {
+                        "fs": {
+                            "readTextFile": false,
+                            "writeTextFile": false
+                        },
+                        "terminal": false,
+                        "subagents": {},
+                        "auth": {
+                            "terminal": true
+                        }
+                    },
+                    "clientInfo": {
+                        "name": "agents",
+                        "title": "Agents",
+                        "version": "0.1.0"
+                    },
+                    "info": {
+                        "name": "agents",
+                        "title": "Agents",
+                        "version": "0.1.0"
+                    },
+                    "capabilities": {
+                        "auth": {
+                            "terminal": {}
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 54,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "result": {
+                    "protocolVersion": 1,
+                    "agentCapabilities": {
+                        "loadSession": true,
+                        "load_session": true,
+                        "promptCapabilities": {
+                            "image": true,
+                            "audio": true,
+                            "embeddedContext": true
+                        },
+                        "sessionCapabilities": {
+                            "resume": {},
+                            "close": {},
+                            "load": {},
+                            "list": {},
+                            "additionalDirectories": {},
+                            "fork": {}
+                        },
+                        "session_capabilities": {
+                            "resume": {},
+                            "close": {},
+                            "load": {},
+                            "list": {},
+                            "additionalDirectories": {},
+                            "fork": {}
+                        },
+                        "mcpCapabilities": {
+                            "http": true
+                        },
+                        "mcp_capabilities": {
+                            "http": true
+                        },
+                        "auth": {
+                            "logout": {}
+                        },
+                        "_meta": {
+                            "antigravity": {
+                                "tier": true,
+                                "systemPrompt": {
+                                    "append": true
+                                },
+                                "autoReview": true,
+                                "turnUsage": true
+                            }
+                        }
+                    },
+                    "agentInfo": {
+                        "name": "Antigravity ACP Server",
+                        "version": "1.5.31"
+                    },
+                    "authMethods": [
+                        {
+                            "id": "oauth-personal",
+                            "name": "Continue with Google",
+                            "description": "Log in with your Google account"
+                        },
+                        {
+                            "id": "gemini-api-key",
+                            "name": "Gemini API key",
+                            "description": "Use an API key with Gemini Developer API"
+                        },
+                        {
+                            "id": "agent-platform",
+                            "name": "Gemini Enterprise Agent Platform",
+                            "description": "Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials"
+                        },
+                        {
+                            "id": "terminal-login",
+                            "name": "Log in from the terminal",
+                            "description": "Log in with your Google account by pasting a code in a terminal; works over SSH",
+                            "type": "terminal",
+                            "args": ["--login"]
+                        }
+                    ]
+                },
+                "id": 1
+            }
+        },
+        {
+            "t": 56,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "session/new",
+                "params": {
+                    "cwd": "/tmp/capture",
+                    "mcpServers": []
+                }
+            }
+        },
+        {
+            "t": 1008,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "result": {
+                    "sessionId": "id-1"
+                },
+                "id": 2
+            }
+        },
+        {
+            "t": 1012,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "session/prompt",
+                "params": {
+                    "sessionId": "id-1",
+                    "prompt": [
+                        {
+                            "type": "text",
+                            "text": "Run the shell command `echo approved-run` in the foreground and then reply with its output only."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "t": 1019,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 0,
+                        "size": 1048576
+                    }
+                }
+            }
+        },
+        {
+            "t": 2117,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "session_info_update",
+                        "title": "Run Shell Command Echo"
+                    }
+                }
+            }
+        },
+        {
+            "t": 4506,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 11510,
+                        "size": 1048576,
+                        "_meta": {
+                            "antigravity": {
+                                "turnUsage": {
+                                    "inputTokens": 11397,
+                                    "outputTokens": 113,
+                                    "cachedReadTokens": 0,
+                                    "cachedWriteTokens": 0,
+                                    "thoughtTokens": 70,
+                                    "totalTokens": 11510
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 4508,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "call_2739715222874891897",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        },
+                        "status": "in_progress",
+                        "kind": "execute",
+                        "title": "echo approved-run",
+                        "rawInput": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 4511,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_2739715222874891897",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        },
+                        "status": "pending",
+                        "kind": "execute",
+                        "title": "echo approved-run",
+                        "rawInput": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 4511,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/request_permission",
+                "params": {
+                    "sessionId": "id-1",
+                    "toolCall": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "call_2739715222874891897",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        },
+                        "status": "pending",
+                        "kind": "execute",
+                        "title": "echo approved-run",
+                        "rawInput": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        }
+                    },
+                    "options": [
+                        {
+                            "optionId": "allow",
+                            "name": "Allow",
+                            "kind": "allow_once"
+                        },
+                        {
+                            "optionId": "deny",
+                            "name": "Deny",
+                            "kind": "reject_once"
+                        }
+                    ]
+                },
+                "id": "1"
+            }
+        },
+        {
+            "t": 7516,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "session/prompt",
+                "params": {
+                    "sessionId": "id-1",
+                    "prompt": [
+                        {
+                            "type": "text",
+                            "text": "STEER-MARKER: also end your answer with the word banana."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "t": 7517,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "error": {
+                    "code": -32603,
+                    "message": "Can't add this prompt to session id-1: the running prompt is waiting for a permission or question answer; answer it or send session/cancel, then send this prompt again"
+                },
+                "id": 4
+            }
+        },
+        {
+            "t": 15518,
+            "dir": "in",
+            "frame": {
+                "jsonrpc": "2.0",
+                "id": "1",
+                "result": {
+                    "outcome": {
+                        "outcome": "selected",
+                        "optionId": "allow"
+                    }
+                }
+            }
+        },
+        {
+            "t": 15519,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_2739715222874891897",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        },
+                        "status": "in_progress",
+                        "kind": "execute",
+                        "title": "echo approved-run",
+                        "rawInput": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 15538,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "tool_call_update",
+                        "toolCallId": "call_2739715222874891897",
+                        "name": "run_command",
+                        "args": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        },
+                        "status": "completed",
+                        "kind": "execute",
+                        "title": "echo approved-run",
+                        "rawInput": {
+                            "CommandLine": "echo approved-run",
+                            "WaitMsBeforeAsync": 5000,
+                            "toolSummary": "Echo approved-run"
+                        },
+                        "rawOutput": {
+                            "output": "Command exited with code 0.\n\nCommand output:\napproved-run\r\n",
+                            "exit_code": 0
+                        },
+                        "content": [
+                            {
+                                "type": "content",
+                                "content": {
+                                    "type": "text",
+                                    "text": "Command exited with code 0.\n\nCommand output:\napproved-run\r\n"
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "t": 18515,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": {
+                            "type": "text",
+                            "text": "approved-run"
+                        },
+                        "messageId": "step-3"
+                    }
+                }
+            }
+        },
+        {
+            "t": 18544,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "id-1",
+                    "update": {
+                        "sessionUpdate": "usage_update",
+                        "used": 11564,
+                        "size": 1048576,
+                        "_meta": {
+                            "antigravity": {
+                                "turnUsage": {
+                                    "inputTokens": 13758,
+                                    "outputTokens": 131,
+                                    "cachedReadTokens": 9185,
+                                    "cachedWriteTokens": 0,
+                                    "thoughtTokens": 84,
+                                    "totalTokens": 23074
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "t": 18559,
+            "dir": "out",
+            "frame": {
+                "jsonrpc": "2.0",
+                "result": {
+                    "stopReason": "end_turn",
+                    "usage": {
+                        "inputTokens": 13758,
+                        "outputTokens": 131,
+                        "cachedReadTokens": 9185,
+                        "cachedWriteTokens": 0,
+                        "thoughtTokens": 84,
+                        "totalTokens": 23074
+                    }
+                },
+                "id": 3
+            }
+        }
+    ]
+}

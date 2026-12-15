@@ -1,0 +1,265 @@
+{
+    "version": "codex-cli 0.177.1",
+    "capturedAt": "2026-12-15",
+    "source": "Recorded with tee-cli.ts in front of `codex app-server` 0.177.1 through ADE CORE's CodexBackend in full access, in a throwaway folder. The agent starts `sleep 301 && echo late-301` in a background terminal (unified exec) and ends its turn while it runs. `processes` lists what ran (from `ps`, pids renumbered by role): the background terminal's shell is a session and process group of its own, outside the group of the recorder and the app-server that the backend signals. After `dispose` (SIGTERM to that group, the app-server leaves with code 0) nothing of it ran 6 s later, and in a second run a SIGKILL to the group left nothing either: closing the terminal's pty hangs up its group. A third run started `nohup sleep 302 >/dev/null 2>&1 &` in the foreground; Codex had ended it before the turn did. Only turn and item frames are kept, as the app-server sent them, with the folder renamed.",
+    "processes": {
+        "afterTurn": [
+            {
+                "role": "recorder",
+                "pid": 100,
+                "ppid": 1,
+                "pgid": 100,
+                "command": "bun tee-cli.ts ... -- codex app-server"
+            },
+            {
+                "role": "app-server",
+                "pid": 101,
+                "ppid": 100,
+                "pgid": 100,
+                "command": "codex app-server"
+            },
+            {
+                "role": "code-mode-host",
+                "pid": 102,
+                "ppid": 101,
+                "pgid": 102,
+                "command": "codex-code-mode-host --listen grpc+stdio://"
+            },
+            {
+                "role": "background-terminal",
+                "pid": 103,
+                "ppid": 101,
+                "pgid": 103,
+                "stat": "Ss+",
+                "command": "/bin/zsh -c sleep 301 && echo late-301"
+            },
+            {
+                "role": "background-command",
+                "pid": 104,
+                "ppid": 103,
+                "pgid": 103,
+                "stat": "S+",
+                "command": "sleep 301"
+            }
+        ],
+        "afterDispose": [],
+        "afterGroupSigkill": []
+    },
+    "frames": [
+        {
+            "method": "turn/started",
+            "params": {
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turn": {
+                    "id": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                    "clientTurnId": null,
+                    "rootTurnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                    "items": [],
+                    "itemsView": "notLoaded",
+                    "status": "inProgress",
+                    "error": null,
+                    "startedAt": 1797330983,
+                    "completedAt": null,
+                    "durationMs": null
+                }
+            },
+            "emittedAtMs": 1797330983780
+        },
+        {
+            "method": "item/started",
+            "params": {
+                "item": {
+                    "type": "userMessage",
+                    "id": "01a27946-67ed-7cf3-83b8-87d6a627c35b",
+                    "clientId": null,
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Start the shell command `sleep 301 && echo late-301` so that it keeps running in the background (a background terminal session; do not wait for it to finish), then reply with the single word STARTED.",
+                            "text_elements": []
+                        }
+                    ],
+                    "startedAtMs": 1797330986990,
+                    "completedAtMs": null
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "startedAtMs": 1797330986990
+            },
+            "emittedAtMs": 1797330986990
+        },
+        {
+            "method": "item/completed",
+            "params": {
+                "item": {
+                    "type": "userMessage",
+                    "id": "01a27946-67ed-7cf3-83b8-87d6a627c35b",
+                    "clientId": null,
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Start the shell command `sleep 301 && echo late-301` so that it keeps running in the background (a background terminal session; do not wait for it to finish), then reply with the single word STARTED.",
+                            "text_elements": []
+                        }
+                    ],
+                    "startedAtMs": 1797330986990,
+                    "completedAtMs": 1797330986990
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "contentTokenCount": null,
+                "completedAtMs": 1797330986990
+            },
+            "emittedAtMs": 1797330986991
+        },
+        {
+            "method": "item/started",
+            "params": {
+                "item": {
+                    "type": "agentMessage",
+                    "moderation": null,
+                    "id": "msg_03eb9104068ae12d016b21182f078487d2ad68d5987dd9c255",
+                    "text": "",
+                    "phase": "commentary",
+                    "memoryCitation": null,
+                    "delivery": null,
+                    "questions": null,
+                    "startedAtMs": 1797330991168,
+                    "completedAtMs": null
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "startedAtMs": 1797330991168
+            },
+            "emittedAtMs": 1797330991168
+        },
+        {
+            "method": "item/completed",
+            "params": {
+                "item": {
+                    "type": "agentMessage",
+                    "moderation": null,
+                    "id": "msg_03eb9104068ae12d016b21182f078487d2ad68d5987dd9c255",
+                    "text": "I’ll start it in a background terminal session.",
+                    "phase": "commentary",
+                    "memoryCitation": null,
+                    "delivery": null,
+                    "questions": null,
+                    "startedAtMs": 1797330991168,
+                    "completedAtMs": 1797330991705
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "contentTokenCount": 11,
+                "completedAtMs": 1797330991705
+            },
+            "emittedAtMs": 1797330991706
+        },
+        {
+            "method": "item/started",
+            "params": {
+                "item": {
+                    "type": "commandExecution",
+                    "id": "exec-802f35a1-de7b-4113-b25e-d7e3c551ad0f",
+                    "pluginId": null,
+                    "scriptPath": null,
+                    "command": "/bin/zsh -lc 'sleep 301 && echo late-301'",
+                    "cwd": "/tmp/capture",
+                    "processId": "16456",
+                    "source": "unifiedExecStartup",
+                    "status": "inProgress",
+                    "commandActions": [
+                        {
+                            "type": "unknown",
+                            "command": "sleep 301 && echo late-301"
+                        }
+                    ],
+                    "aggregatedOutput": null,
+                    "exitCode": null,
+                    "durationMs": null,
+                    "startedAtMs": 1797330992268,
+                    "completedAtMs": null
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "startedAtMs": 1797330992268
+            },
+            "emittedAtMs": 1797330992269
+        },
+        {
+            "method": "item/started",
+            "params": {
+                "item": {
+                    "type": "agentMessage",
+                    "moderation": null,
+                    "id": "msg_03eb9104068ae12d016b211832247887d29a05ba868b101c8a",
+                    "text": "",
+                    "phase": "final_answer",
+                    "memoryCitation": null,
+                    "delivery": null,
+                    "questions": null,
+                    "startedAtMs": 1797330994205,
+                    "completedAtMs": null
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "startedAtMs": 1797330994205
+            },
+            "emittedAtMs": 1797330994205
+        },
+        {
+            "method": "item/completed",
+            "params": {
+                "item": {
+                    "type": "agentMessage",
+                    "moderation": null,
+                    "id": "msg_03eb9104068ae12d016b211832247887d29a05ba868b101c8a",
+                    "text": "STARTED",
+                    "phase": "final_answer",
+                    "memoryCitation": null,
+                    "delivery": null,
+                    "questions": null,
+                    "startedAtMs": 1797330994205,
+                    "completedAtMs": 1797330994315
+                },
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                "contentTokenCount": 3,
+                "completedAtMs": 1797330994315
+            },
+            "emittedAtMs": 1797330994318
+        },
+        {
+            "method": "turn/completed",
+            "params": {
+                "threadId": "01a27946-5ac0-7370-b257-3af322c29c78",
+                "turn": {
+                    "id": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                    "clientTurnId": null,
+                    "rootTurnId": "01a27946-5ae0-7bd2-b61c-70fe9acd32d1",
+                    "items": [
+                        {
+                            "type": "agentMessage",
+                            "moderation": null,
+                            "id": "msg_03eb9104068ae12d016b211832247887d29a05ba868b101c8a",
+                            "text": "STARTED",
+                            "phase": "final_answer",
+                            "memoryCitation": null,
+                            "delivery": null,
+                            "questions": null,
+                            "startedAtMs": 1797330994205,
+                            "completedAtMs": 1797330994315
+                        }
+                    ],
+                    "itemsView": "summary",
+                    "status": "completed",
+                    "error": null,
+                    "startedAt": 1797330983,
+                    "completedAt": 1797330994,
+                    "durationMs": 10683
+                }
+            },
+            "emittedAtMs": 1797330994334
+        }
+    ]
+}

@@ -4,6 +4,8 @@ import agyDaemonWake from '../chat/fixtures/antigravity-1.5.15-daemon-wake.json'
 import agyMcpTurn from '../chat/fixtures/antigravity-1.5.15-mcp-turn.json';
 import agySteer from '../chat/fixtures/antigravity-1.5.15-steer.json';
 import agySubagent from '../chat/fixtures/antigravity-1.5.15-subagent.json';
+import agyApprovalSteer from '../chat/fixtures/antigravity-1.5.31-approval-steer.json';
+import agyApprovalWake from '../chat/fixtures/antigravity-1.5.31-approval-wake.json';
 import grokLoad from '../chat/fixtures/grok-1.0.70-load.json';
 import { playAcpRecording, recordedAnswer, type AcpTimedFrame } from '../testing/fake-acp-capture.ts';
 import { inProcess } from '../testing/fake-cli.ts';
@@ -462,6 +464,70 @@ test('a question a Grok wake asks holds its turn open until a person answers, an
     await run.player.playTo(WAKE_AT + 63_000);
 
     expect(ends()).toBe(2);
+
+    await run.backend.dispose();
+});
+
+// These recordings hold their own handshake, which the backend reads before its first prompt.
+function firstPrompt(frames: readonly AcpTimedFrame[]): number {
+    return frames.find((entry) => entry.frame.method === 'session/prompt')!.t;
+}
+
+const approvalSteerFrames = agyApprovalSteer.frames as AcpTimedFrame[];
+
+test('agy refuses a message steered in while its prompt waits on a permission, so the steer answers false and the prompt runs on', async () => {
+    const frames = approvalSteerFrames;
+    const [, steerPrompt] = frames.filter((entry) => entry.frame.method === 'session/prompt');
+    const allowedAt = frames.find((entry) => entry.dir === 'in' && entry.frame.id === '1' && entry.frame.method === undefined)!.t;
+    const run = replay(frames, { ...AGY_TOOLS, steer: 'prompt' });
+    const starting = run.backend.start();
+    await run.player.playTo(firstPrompt(frames));
+    await starting;
+    run.backend.sendTurn(turn('echo'));
+    await run.player.playTo(steerPrompt!.t);
+    const asked = approvals(run.events);
+    const steered = run.backend.steerTurn?.(turn('banana'));
+    await run.player.playTo(steerPrompt!.t + 1);
+
+    expect(asked).toHaveLength(1);
+    expect(await steered).toBe(false);
+    expect(timeline(run.events)).toEqual([]);
+
+    await run.player.playTo(allowedAt);
+    run.backend.respondApproval(asked[0]!.requestId, 'allow');
+    await run.player.playTo(frames.at(-1)!.t);
+
+    expect(run.methods().slice(2)).toEqual(['session/prompt', 'session/prompt']);
+    expect(timeline(run.events)).toEqual(['text: approved-run', 'end prompt-echo done']);
+
+    await run.backend.dispose();
+});
+
+const approvalWakeFrames = agyApprovalWake.frames as AcpTimedFrame[];
+
+test('a daemon command that ends while agy waits on a permission ends inside the open prompt, which then ends once and opens no wake', async () => {
+    const frames = approvalWakeFrames;
+    const answers = frames.filter((entry) => entry.dir === 'in' && entry.frame.method === undefined && typeof entry.frame.id === 'string');
+    const run = replay(frames, { ...AGY_TOOLS, steer: 'prompt' });
+    const starting = run.backend.start();
+    await run.player.playTo(firstPrompt(frames));
+    await starting;
+    run.backend.sendTurn(turn('daemon'));
+    await run.player.playTo(answers[0]!.t);
+    run.backend.respondApproval(approvals(run.events)[0]!.requestId, 'allow');
+    await run.player.playTo(answers[1]!.t);
+    const daemon = approvals(run.events)[0]!.ref;
+
+    // Waiting on the second permission, with the daemon's completion already in.
+    expect(approvals(run.events)).toHaveLength(2);
+    expect(run.events.filter((event) => event.type === 'tool.done')).toMatchObject([{ ref: daemon, state: 'done' }]);
+    expect(run.events.some((event) => event.type.startsWith('background.'))).toBe(false);
+    expect(timeline(run.events)).toEqual([]);
+
+    run.backend.respondApproval(approvals(run.events)[1]!.requestId, 'allow');
+    await run.player.playTo(frames.at(-1)!.t + 30_000);
+
+    expect(timeline(run.events)).toEqual(['text: second-step', 'end prompt-daemon done']);
 
     await run.backend.dispose();
 });

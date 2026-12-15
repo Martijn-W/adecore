@@ -7,6 +7,7 @@ import type { BackendEvent, BackendLaunch } from '../backends/backend.ts';
 import { CodexBackend, parseGoalCommand } from '../backends/codex-backend.ts';
 import { codexGoal, CodexProtocol, unwrapCommand } from '../backends/codex-protocol.ts';
 import { DEFAULT_CODEX_CLIENT } from '../backends/codex-transport.ts';
+import { killProcessTree } from '../chat-process.ts';
 import { inProcess } from '../testing/fake-cli.ts';
 import { fakeCodexWith, type FakeCodexOptions } from '../testing/fake-codex.ts';
 import { codexProvider } from '../testing/providers.ts';
@@ -17,6 +18,7 @@ import nativeInteractedCapture from './fixtures/codex-0.159.2-native-interacted.
 import usageWindowsCapture from './fixtures/codex-0.159.2-usage-windows.json';
 import compactCapture from './fixtures/codex-0.166.0-compact.json';
 import hookStopPlanCapture from './fixtures/codex-0.166.0-hook-stop-plan.json';
+import backgroundExitCapture from './fixtures/codex-0.177.1-background-exit.json';
 import { ThreadProjector } from './projector.ts';
 import { ChatThread } from './thread.ts';
 
@@ -1563,5 +1565,29 @@ describe('Codex generated images saved to disk', () => {
 
         expect(saved).toEqual([]);
         expect(events).toContainEqual(expect.objectContaining({ type: 'tool.done', state: 'error', output: expect.stringContaining("outside Codex's home") }));
+    });
+});
+
+describe('a background terminal when the app-server ends', () => {
+    test('on 0.177.1 it is background work when the turn ends, in a process group the stop never signals, and nothing of it outlives the app-server', () => {
+        const protocol = new CodexProtocol(1);
+        protocol.threadReady({ thread: { id: backgroundExitCapture.frames[0]!.params.threadId } });
+        const events = backgroundExitCapture.frames.flatMap((frame) => protocol.handle(frame));
+        const { afterTurn, afterDispose, afterGroupSigkill } = backgroundExitCapture.processes;
+        const recorder = afterTurn.find((entry) => entry.role === 'recorder')!;
+        const terminal = afterTurn.find((entry) => entry.role === 'background-terminal')!;
+        const signaled: Array<[number, NodeJS.Signals]> = [];
+
+        killProcessTree(recorder.pid, 'SIGKILL', { platform: 'darwin', kill: (pid, signal) => signaled.push([pid, signal]) });
+
+        expect(events.slice(-2)).toMatchObject([
+            { type: 'background.started', taskId: '16456', ref: 'exec-802f35a1-de7b-4113-b25e-d7e3c551ad0f', outputInRow: true },
+            { type: 'turn.done', state: 'done' }
+        ]);
+        expect(signaled).toEqual([[-recorder.pid, 'SIGKILL']]);
+        expect(terminal.pgid).not.toBe(recorder.pgid);
+        // Codex ends its terminals on SIGTERM, and a SIGKILL closes their pty, which hangs up the group.
+        expect(afterDispose).toEqual([]);
+        expect(afterGroupSigkill).toEqual([]);
     });
 });

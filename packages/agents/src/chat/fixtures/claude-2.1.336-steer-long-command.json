@@ -1,0 +1,417 @@
+{
+    "version": "Claude Code 2.1.336",
+    "capturedAt": "2026-12-15",
+    "source": "Recorded with tee-cli.ts in front of Claude Code 2.1.336 through ADE CORE's ClaudeBackend in full access: a prompt (`p-first`) runs `for i in $(seq 1 40); do sleep 1; done; echo slept` in the foreground (Claude Code refuses a bare `sleep 40`). 4 s into the command the backend steers with `p-steer`. The CLI marks it `queued` at once and runs the command its full 40 s: no interrupt, no `cancel`. Only after the command's `task_notification` and tool result does it replay the steer (`isReplay`, its `timestamp` still the moment it was sent), mark it `started`, and answer both in the same turn, whose one `result` names both prompts. Stream events, rate limits, control traffic, hooks, status and init are left out; `command_lifecycle` stays.",
+    "frames": [
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-first",
+            "state": "queued",
+            "uuid": "ad2ae533-3ede-42f2-88b8-c20909e0f70d",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:27:50.540Z"
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-first",
+            "state": "started",
+            "uuid": "68673b61-715c-4ea1-8c95-bfe8a182159f",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:27:50.542Z"
+        },
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Run exactly this shell command in the foreground with the Bash tool (not in the background, timeout 120000): `for i in $(seq 1 40); do sleep 1; done; echo slept`. Then reply with the single word DONE."
+                    }
+                ]
+            },
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "parent_tool_use_id": null,
+            "uuid": "p-first",
+            "timestamp": "2026-12-15T10:27:50.581Z",
+            "isReplay": true
+        },
+        {
+            "type": "assistant",
+            "message": {
+                "model": "claude-sonnet-5-5",
+                "id": "msg_011Ci3MRg4nVTwGcFvZmZSyk",
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "toolu_013NBeXWacAK6ySwTpDTUjm8",
+                        "name": "Bash",
+                        "input": {
+                            "command": "for i in $(seq 1 40); do sleep 1; done; echo slept",
+                            "timeout": 120000
+                        },
+                        "caller": {
+                            "type": "direct"
+                        }
+                    }
+                ],
+                "container": null,
+                "stop_reason": null,
+                "stop_sequence": null,
+                "stop_details": null,
+                "usage": {
+                    "input_tokens": 2,
+                    "cache_creation_input_tokens": 25237,
+                    "cache_read_input_tokens": 15486,
+                    "cache_creation": {
+                        "ephemeral_5m_input_tokens": 0,
+                        "ephemeral_1h_input_tokens": 25237
+                    },
+                    "output_tokens": 16,
+                    "service_tier": "standard",
+                    "inference_geo": "global",
+                    "speed": "standard"
+                },
+                "input_transformations": [],
+                "diagnostics": null,
+                "context_management": null
+            },
+            "parent_tool_use_id": null,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "3e48abc9-6361-4b1f-919a-628a3d882cb0",
+            "timestamp": "2026-12-15T10:27:52.010Z",
+            "request_id": "req_011Ci3MRfzZodpndgps5ax6v",
+            "wire_tool_inputs": {
+                "toolu_013NBeXWacAK6ySwTpDTUjm8": {
+                    "command": "for i in $(seq 1 40); do sleep 1; done; echo slept",
+                    "timeout": 120000
+                }
+            },
+            "user_message_uuid": "p-first",
+            "user_message_uuids": ["p-first"]
+        },
+        {
+            "type": "system",
+            "subtype": "task_started",
+            "task_id": "br6svq3u6",
+            "run_id": "0mxok5qjq-1fddcc60",
+            "tool_use_id": "toolu_013NBeXWacAK6ySwTpDTUjm8",
+            "description": "for i in $(seq 1 40); do sleep 1; done; echo slept",
+            "is_backgrounded": false,
+            "task_type": "local_bash",
+            "uuid": "b89a608d-84e1-4feb-8b1a-ee79c6401cd0",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:27:55.431Z"
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-steer",
+            "state": "queued",
+            "uuid": "1933d9be-8cdd-4e39-879b-1129a44047c3",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:27:56.018Z"
+        },
+        {
+            "type": "tool_progress",
+            "tool_use_id": "toolu_013NBeXWacAK6ySwTpDTUjm8-heartbeat-0",
+            "tool_name": "Bash",
+            "parent_tool_use_id": "toolu_013NBeXWacAK6ySwTpDTUjm8",
+            "elapsed_time_seconds": 30,
+            "heartbeat": true,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "a4d8cc65-5cbb-4694-bf22-0417b2afc191",
+            "written_at": "2026-12-15T10:28:22.037Z"
+        },
+        {
+            "type": "system",
+            "subtype": "task_notification",
+            "task_id": "br6svq3u6",
+            "run_id": "0mxok5qjq-1fddcc60",
+            "tool_use_id": "toolu_013NBeXWacAK6ySwTpDTUjm8",
+            "status": "completed",
+            "output_file": "",
+            "summary": "for i in $(seq 1 40); do sleep 1; done; echo slept",
+            "duration_ms": 40302,
+            "uuid": "c1bf46a4-f287-44b9-86bc-d92d331abced",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:28:32.729Z"
+        },
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {
+                        "tool_use_id": "toolu_013NBeXWacAK6ySwTpDTUjm8",
+                        "type": "tool_result",
+                        "content": "slept",
+                        "is_error": false
+                    }
+                ]
+            },
+            "parent_tool_use_id": null,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "31007fea-4768-402e-8fdd-57f7f05e1c23",
+            "timestamp": "2026-12-15T10:28:32.746Z",
+            "tool_use_result": {
+                "stdout": "slept",
+                "stderr": "",
+                "interrupted": false,
+                "isImage": false,
+                "noOutputExpected": false
+            },
+            "tool_result_meta": [
+                {
+                    "id": "toolu_013NBeXWacAK6ySwTpDTUjm8",
+                    "permission_decision": {
+                        "decision": "accept",
+                        "source": "config",
+                        "reason_type": "mode"
+                    }
+                }
+            ]
+        },
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "STEER-MARKER: also say BANANA."
+                    }
+                ]
+            },
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "parent_tool_use_id": null,
+            "uuid": "p-steer",
+            "timestamp": "2026-12-15T10:27:56.017Z",
+            "isReplay": true
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-steer",
+            "state": "started",
+            "uuid": "dbf57318-adfe-4963-bf74-141d82d0c9e1",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:28:32.763Z"
+        },
+        {
+            "type": "assistant",
+            "message": {
+                "model": "claude-sonnet-5-5",
+                "id": "msg_011Ci3MUnQ7ouZPmRfDH5US6",
+                "type": "message",
+                "role": "assistant",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "DONE BANANA"
+                    }
+                ],
+                "container": null,
+                "stop_reason": null,
+                "stop_sequence": null,
+                "stop_details": null,
+                "usage": {
+                    "input_tokens": 2,
+                    "cache_creation_input_tokens": 238,
+                    "cache_read_input_tokens": 40723,
+                    "cache_creation": {
+                        "ephemeral_5m_input_tokens": 0,
+                        "ephemeral_1h_input_tokens": 238
+                    },
+                    "output_tokens": 9,
+                    "service_tier": "standard",
+                    "inference_geo": "global",
+                    "speed": "standard"
+                },
+                "input_transformations": [],
+                "diagnostics": null,
+                "context_management": null
+            },
+            "parent_tool_use_id": null,
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "uuid": "a58a9131-3332-45d7-ba24-3fd5b056f9ff",
+            "timestamp": "2026-12-15T10:28:33.345Z",
+            "request_id": "req_011Ci3MUnKA41Dhy9b3XbcFt"
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-steer",
+            "state": "completed",
+            "uuid": "b65ae596-2477-41bf-9926-567409e01d59",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:28:33.357Z"
+        },
+        {
+            "duration_api_ms": 2580,
+            "stop_reason": "end_turn",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "total_cost_usd": 0.1087051,
+            "usage": {
+                "input_tokens": 4,
+                "cache_creation_input_tokens": 25475,
+                "cache_read_input_tokens": 56209,
+                "output_tokens": 104,
+                "output_tokens_details": {
+                    "thinking_tokens": 0
+                },
+                "server_tool_use": {
+                    "web_search_requests": 0,
+                    "web_fetch_requests": 0
+                },
+                "service_tier": "standard",
+                "cache_creation": {
+                    "ephemeral_1h_input_tokens": 25475,
+                    "ephemeral_5m_input_tokens": 0
+                },
+                "inference_geo": "global",
+                "iterations": [
+                    {
+                        "input_tokens": 2,
+                        "output_tokens": 9,
+                        "cache_read_input_tokens": 40723,
+                        "cache_creation_input_tokens": 238,
+                        "cache_creation": {
+                            "ephemeral_5m_input_tokens": 0,
+                            "ephemeral_1h_input_tokens": 238
+                        },
+                        "type": "message"
+                    }
+                ],
+                "speed": "standard",
+                "fallback_credit": null
+            },
+            "modelUsage": {
+                "claude-haiku-5-5": {
+                    "inputTokens": 1222,
+                    "outputTokens": 28,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.0001362,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "canonicalModel": "claude-haiku-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                },
+                "claude-sonnet-5-5": {
+                    "inputTokens": 4,
+                    "outputTokens": 104,
+                    "cacheReadInputTokens": 56209,
+                    "cacheCreationInputTokens": 25475,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.1085689,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 25475,
+                    "canonicalModel": "claude-sonnet-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                }
+            },
+            "permission_denials": [],
+            "terminal_reason": "completed",
+            "fast_mode_state": "off",
+            "fast_mode_disabled_reason": "sdk_opt_in_required",
+            "subagent_stats": {
+                "spawned": 0,
+                "requested": {
+                    "background": 0,
+                    "foreground": 0,
+                    "unset": 0
+                },
+                "started_in_background": 0,
+                "max_depth": 0,
+                "spawned_by_subagents": 0,
+                "completed": 0,
+                "failed": 0,
+                "killed": {
+                    "parent": 0,
+                    "user": 0,
+                    "system": 0
+                },
+                "refused": {
+                    "depth_limit": 0,
+                    "concurrency_limit": 0,
+                    "budget": 0
+                },
+                "by_type": {}
+            },
+            "safety_stops": 0,
+            "is_error": false,
+            "num_turns": 2,
+            "subtype": "success",
+            "api_error_status": null,
+            "result": "DONE BANANA",
+            "ttft_ms": 1467,
+            "type": "result",
+            "duration_ms": 42814,
+            "uuid": "c0537e5e-5f71-4a93-a200-902a3d37a4d2",
+            "begun_message_ids": ["msg_011Ci3MRg4nVTwGcFvZmZSyk", "msg_011Ci3MUnQ7ouZPmRfDH5US6"],
+            "ttft_stream_ms": 939,
+            "time_to_request_ms": 66,
+            "first_content_frame_ms": 940,
+            "user_message_uuid": "p-first",
+            "user_message_uuids": ["p-first", "p-steer"],
+            "request_sent_wall_ms": 1797330470610,
+            "first_request_input_tokens": 40725,
+            "first_request_cache_read_input_tokens": 15486,
+            "queued_turn_count": 0,
+            "result_index": 0,
+            "model_usage_since_last_result": {
+                "claude-haiku-5-5": {
+                    "inputTokens": 1222,
+                    "outputTokens": 28,
+                    "cacheReadInputTokens": 0,
+                    "cacheCreationInputTokens": 0,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.0001362,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 0,
+                    "canonicalModel": "claude-haiku-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                },
+                "claude-sonnet-5-5": {
+                    "inputTokens": 4,
+                    "outputTokens": 104,
+                    "cacheReadInputTokens": 56209,
+                    "cacheCreationInputTokens": 25475,
+                    "webSearchRequests": 0,
+                    "costUSD": 0.1085689,
+                    "contextWindow": 1000000,
+                    "maxOutputTokens": 128000,
+                    "thinkingTokens": 0,
+                    "cacheCreationEphemeral5mInputTokens": 0,
+                    "cacheCreationEphemeral1hInputTokens": 25475,
+                    "canonicalModel": "claude-sonnet-5-5",
+                    "provider": "firstParty",
+                    "costBasis": "list"
+                }
+            },
+            "credential_expires_at": "2027-01-07T23:27:23.857Z",
+            "written_at": "2026-12-15T10:28:33.359Z"
+        },
+        {
+            "type": "command_lifecycle",
+            "command_uuid": "p-first",
+            "state": "completed",
+            "uuid": "a3ae31a2-2e29-492a-901a-f546daf5eef0",
+            "session_id": "00000000-0000-4000-8000-000000000001",
+            "written_at": "2026-12-15T10:28:33.360Z"
+        }
+    ]
+}

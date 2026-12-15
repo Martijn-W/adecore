@@ -15,6 +15,7 @@ import informationalCapture from './fixtures/claude-2.1.322-informational.json';
 import resumeCostCapture from './fixtures/claude-2.1.322-resume-cost.json';
 import textBeforeToolCapture from './fixtures/claude-2.1.322-text-before-tool.json';
 import wakeupCapture from './fixtures/claude-2.1.322-wakeup-cron.json';
+import advisorCapture from './fixtures/claude-2.1.336-advisor.json';
 import { ThreadProjector } from './projector.ts';
 import { ChatThread } from './thread.ts';
 
@@ -1795,6 +1796,27 @@ describe('goals', () => {
         expect(claudeGoalFromCommand('Goal active: ship it (not yet evaluated)', null)).toEqual({ objective: 'ship it', status: 'active', checks: 0 });
         expect(claudeGoalFromCommand('Compacted the conversation', null)).toBeUndefined();
         expect(claudeGoalCheck('Stop hook feedback:\n[other]: nope', { objective: 'ship it', status: 'active' })).toBeUndefined();
+    });
+});
+
+describe('an advisor call', () => {
+    test("is server-side work inside the main agent's message: no tool row, the context of the main model alone, and its cost in the turn's", () => {
+        const protocol = new ClaudeProtocol();
+        protocol.beginPrompt('p-first');
+        const events = advisorCapture.frames.flatMap((frame) => protocol.handle(frame));
+        const blocks = advisorCapture.frames.flatMap((frame) => ((frame.message?.content ?? []) as Array<{ type: string }>).map((block) => block.type));
+
+        expect(blocks).toContain('server_tool_use');
+        expect(blocks).toContain('advisor_tool_result');
+        expect(events.filter((event) => event.type.startsWith('tool.') || event.type.startsWith('task.'))).toEqual([]);
+        expect(events.filter((event) => event.type === 'text.done').map((event) => event.type === 'text.done' && event.text)).toEqual([
+            'De advisor bevestigde dat 97 een priemgetal is, omdat 2, 3, 5 en 7 het getal niet delen.'
+        ]);
+        // The advisor read 43594 tokens of its own; the context is what the main model's request held.
+        expect(new Set(events.flatMap((event) => (event.type === 'usage' && event.contextTokens !== undefined ? [event.contextTokens] : [])))).toEqual(
+            new Set([42013])
+        );
+        expect(events.at(-1)).toMatchObject({ type: 'turn.done', promptId: 'p-first', state: 'done', costUsd: 0.3047579 });
     });
 });
 

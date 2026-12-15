@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { ClaudeProtocol } from '../backends/claude-protocol.ts';
 import { flush, rig } from './chat-session.fixture.test.ts';
 import monitorCapture from './fixtures/claude-2.1.322-monitor.json';
+import monitorTaskStopCapture from './fixtures/claude-2.1.336-monitor-task-stop.json';
 
 type Frame = Record<string, unknown>;
 
@@ -75,6 +76,25 @@ describe('a Monitor that wakes the main agent', () => {
         // The task list the CLI sends after it opens nothing and settles nothing twice.
         replay(run, protocol, [{ type: 'system', subtype: 'background_tasks_changed', tasks: [], session_id: sessionId }]);
         expect(turnsOf(run)).toHaveLength(2);
+        expect(run.session.owesBackgroundReport).toBe(false);
+        await run.session.dispose();
+    });
+
+    test('stopped with TaskStop in the turn it woke, as Claude Code 2.1.336 ran it, it leaves no wake owed and the CLI opened none', async () => {
+        const recorded = monitorTaskStopCapture.frames as readonly Frame[];
+        const run = rig();
+        const protocol = new ClaudeProtocol();
+        const firstResult = recorded.findIndex((frame) => frame.type === 'result');
+
+        run.session.send('watch it');
+        await flush();
+        replay(run, protocol, recorded.slice(0, firstResult + 1));
+        expect(run.session.info).toMatchObject({ activeTurnId: null, background: [{ id: 'bcae4rwe3' }] });
+
+        replay(run, protocol, recorded.slice(firstResult + 1));
+        expect(recorded.at(-1)).toMatchObject({ type: 'result', origin: { kind: 'task-notification' } });
+        expect(run.session.info).toMatchObject({ activeTurnId: null, background: [] });
+        expect(turnsOf(run)).toMatchObject([{ state: 'done' }, { state: 'done' }]);
         expect(run.session.owesBackgroundReport).toBe(false);
         await run.session.dispose();
     });
