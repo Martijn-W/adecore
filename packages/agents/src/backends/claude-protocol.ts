@@ -84,6 +84,9 @@ const CACHE_TTL_MS: Record<string, number> = { ephemeral_5m_input_tokens: 5 * 60
 // The CLI may fire a wakeup up to a minute before the time it reports, which it rounds to the minute; the rest is slack.
 const WAKEUP_EARLY_FIRE_MS = 120_000;
 
+const RECURRING_JOB_NOTE =
+    "Claude scheduled a recurring task. It runs only while Claude's process does, and the process ends once this chat sits idle for a while, so the task ends with it.";
+
 /*
  * The lifetime of the cache a response wrote, or null when it wrote none or names no lifetime. A response that wrote
  * with both answers the shorter, which is when the part of its context that goes cold first does.
@@ -350,6 +353,11 @@ export class ClaudeProtocol {
     // `Agent` and `Task` calls whose result has not come in, so only a subagent's report is unwrapped.
     private readonly agentCalls = new Set<string>();
     private wakeup: { taskId: string; scheduledFor: number } | null = null;
+    // `CronCreate` and `CronDelete` calls whose result has not come in, the second with the job it deletes.
+    private readonly cronCalls = new Set<string>();
+    private readonly cronDeletes = new Map<string, string>();
+    // One-shot jobs of `CronCreate` that wait, by the CLI's job id; each holds the process like a wakeup until it fires.
+    private readonly crons = new Map<string, { taskId: string; scheduledFor: number }>();
     // A turn the CLI started by itself shortly before the wakeup's time; its result says whether the wakeup started it.
     private earlyWake = false;
     // Whether the main chain answers in a turn now; the first frame after a result starts the next, whoever asked for it.
@@ -1091,6 +1099,14 @@ export class ClaudeProtocol {
                     this.wakeupCalls.add(ref);
                 }
 
+                if (!parentRef && block.name === 'CronCreate') {
+                    this.cronCalls.add(ref);
+                }
+
+                if (!parentRef && block.name === 'CronDelete' && isRecord(block.input) && typeof block.input.id === 'string') {
+                    this.cronDeletes.set(ref, block.input.id);
+                }
+
                 if (block.name === 'Agent' || block.name === 'Task') {
                     this.agentCalls.add(ref);
                 }
@@ -1249,6 +1265,16 @@ export class ClaudeProtocol {
                     this.noteWakeup(ref, block.is_error === true ? null : frame.tool_use_result, events);
                 }
 
+                if (this.cronCalls.delete(ref) && block.is_error !== true) {
+                    this.noteCron(ref, frame.tool_use_result, events);
+                }
+
+                const deleted = this.cronDeletes.get(ref);
+
+                if (deleted !== undefined && this.cronDeletes.delete(ref) && block.is_error !== true) {
+                    this.endCron(deleted, events);
+                }
+
                 const failed = block.is_error === true;
                 const stopped = failed && this.stoppedTool(frame, ref);
                 events.push({ type: 'tool.done', ref, output, state: failed ? 'error' : 'done', ...(stopped ? { stopped } : {}) });
@@ -1286,6 +1312,62 @@ export class ClaudeProtocol {
         events.push({ type: 'background.started', taskId: this.wakeup.taskId, ref: null, monitor: true, description: 'Scheduled wakeup' });
     }
 
+    /*
+     * A job of `CronCreate` lives only in the CLI's process. A one-shot one holds the process until it fires, under a
+     * wakeup's id so the chat shows it and stops it as one; a recurring one holds nothing, and the chat says it ends
+     * with the process.
+     */
+    private noteCron(ref: string, result: unknown, events: BackendEvent[]): void {
+        const job = isRecord(result) ? result : {};
+        const id = str(job.id);
+
+        if (id === null) {
+            return;
+        }
+
+        if (job.recurring === true) {
+            events.push({ type: 'note', level: 'info', text: RECURRING_JOB_NOTE });
+
+            return;
+        }
+
+        const scheduledFor = job.nextFireAt;
+
+        if (typeof scheduledFor !== 'number' || !Number.isFinite(scheduledFor) || scheduledFor <= 0) {
+            return;
+        }
+
+        const taskId = scheduledWakeupId(ref, scheduledFor);
+        this.crons.set(id, { taskId, scheduledFor });
+        events.push({ type: 'background.started', taskId, ref: null, monitor: true, description: 'Scheduled task' });
+    }
+
+    private endCron(id: string, events: BackendEvent[]): void {
+        const job = this.crons.get(id);
+
+        if (job !== undefined) {
+            this.crons.delete(id);
+            events.push({ type: 'background.ended', taskId: job.taskId });
+        }
+    }
+
+    /*
+     * Ends the one-shot jobs whose time came, which the turn the CLI starts by itself then is; true when one did.
+     * Claude Code 2.1.322 fired a one-shot job two seconds after its `nextFireAt`, never before.
+     */
+    private fireCrons(now: number, events: BackendEvent[]): boolean {
+        let fired = false;
+
+        for (const [id, job] of this.crons) {
+            if (now >= job.scheduledFor) {
+                this.endCron(id, events);
+                fired = true;
+            }
+        }
+
+        return fired;
+    }
+
     private endWakeup(events: BackendEvent[]): void {
         this.earlyWake = false;
 
@@ -1305,6 +1387,13 @@ export class ClaudeProtocol {
         }
 
         this.turnOpen = true;
+
+        // A job fires a turn nobody prompted; a person's own prompt leaves it waiting.
+        if (this.promptId === null && this.fireCrons(this.now(), events) && this.wakeup === null) {
+            events.push({ type: 'turn.wakeup' });
+
+            return;
+        }
 
         if (this.wakeup === null) {
             return;

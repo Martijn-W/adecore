@@ -1647,6 +1647,42 @@ describe('a wakeup the CLI scheduled', () => {
         expect([...joined, ...dropped].some((event) => event.type === 'turn.wakeup')).toBe(false);
     });
 
+    test('a one-shot CronCreate job holds the process until the turn it fires, and a recurring one holds nothing but says so', () => {
+        let now = 0;
+        const protocol = new ClaudeProtocol(null, () => now);
+        const held: Array<[string, string]> = [];
+        const notes: string[] = [];
+        const once = scheduledWakeupId('toolu_018UJrG6sfKqeMEyxoV1jwki', 1_795_426_380_000);
+
+        for (const frame of frames) {
+            // The capture's own times: each frame that has one moves the clock there.
+            now = typeof frame.timestamp === 'string' ? Date.parse(frame.timestamp) : now;
+
+            if (isPrompt(frame)) {
+                protocol.beginPrompt(String(frame.uuid));
+            }
+
+            for (const event of protocol.handle(frame)) {
+                if ((event.type === 'background.started' || event.type === 'background.ended') && event.taskId === once) {
+                    held.push([event.type, new Date(now).toISOString()]);
+                } else if (event.type === 'turn.wakeup') {
+                    held.push([event.type, new Date(now).toISOString()]);
+                } else if (event.type === 'note') {
+                    notes.push(event.text);
+                }
+            }
+        }
+
+        // The ScheduleWakeup fired first; the recurring job's turn at 09:32:18 left the one-shot waiting, and its own turn ended it.
+        expect(held).toEqual([
+            ['turn.wakeup', '2026-11-23T09:31:01.785Z'],
+            ['background.started', '2026-11-23T09:31:07.928Z'],
+            ['background.ended', '2026-11-23T09:33:02.024Z'],
+            ['turn.wakeup', '2026-11-23T09:33:02.024Z']
+        ]);
+        expect(notes.filter((text) => text.startsWith('Claude scheduled a recurring task'))).toHaveLength(1);
+    });
+
     const calls = [
         ['a new call replaces it', { scheduledFor: scheduledFor + 60_000, clampedDelaySeconds: 120, wasClamped: false }, false],
         ['stop: true reports no time and ends it', { scheduledFor: 0, clampedDelaySeconds: 0, wasClamped: false }, false],
@@ -1778,4 +1814,14 @@ function fixtureThread(chatId: string): ChatThread {
         usage: { contextTokens: 0, contextWindow: null, costUsd: 0, turns: 0 },
         createdAt: 1
     });
+}
+
+/* A frame of the person's own prompt, which a capture of a whole session carries as a user frame with text. */
+function isPrompt(frame: Record<string, unknown>): boolean {
+    const content = (frame.message as { content?: unknown } | undefined)?.content;
+
+    return (
+        frame.type === 'user' &&
+        (typeof content === 'string' || (Array.isArray(content) && content.some((block) => (block as { type?: string }).type === 'text')))
+    );
 }
