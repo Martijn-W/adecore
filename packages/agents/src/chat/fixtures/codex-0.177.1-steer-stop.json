@@ -1,0 +1,496 @@
+{
+  "source": "Recorded from codex app-server 0.177.1 on 2026-12-15 in an empty folder with gpt-6.1-sol at low effort: a turn running `sleep 25`, then turn/steer with clientUserMessageId steer-1. In stopped, turn/interrupt went out as soon as the steer was answered; in taken, nothing stopped the turn. Only turn and item frames are kept, as the app-server sent them, with the folder renamed.",
+  "version": "codex-cli 0.177.1",
+  "stopped": [
+    {
+      "method": "turn/started",
+      "params": {
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turn": {
+          "id": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+          "clientTurnId": null,
+          "rootTurnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+          "items": [],
+          "itemsView": "notLoaded",
+          "status": "inProgress",
+          "error": null,
+          "startedAt": 1797323793,
+          "completedAt": null,
+          "durationMs": null
+        }
+      },
+      "emittedAtMs": 1797323793737
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "userMessage",
+          "id": "01a278d8-ad2c-77a2-be36-a130a9eff9d7",
+          "clientId": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Run the shell command `sleep 25` and then reply with the single word DONE.",
+              "text_elements": []
+            }
+          ],
+          "startedAtMs": 1797323795757,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+        "startedAtMs": 1797323795757
+      },
+      "emittedAtMs": 1797323795757
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "userMessage",
+          "id": "01a278d8-ad2c-77a2-be36-a130a9eff9d7",
+          "clientId": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Run the shell command `sleep 25` and then reply with the single word DONE.",
+              "text_elements": []
+            }
+          ],
+          "startedAtMs": 1797323795757,
+          "completedAtMs": 1797323795757
+        },
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+        "contentTokenCount": null,
+        "completedAtMs": 1797323795757
+      },
+      "emittedAtMs": 1797323795759
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "agentMessage",
+          "moderation": null,
+          "id": "msg_0b8e4d5d2e4771cb016b20fc14d3a487d2b799079034ae861a",
+          "text": "",
+          "phase": "commentary",
+          "memoryCitation": null,
+          "delivery": null,
+          "questions": null,
+          "startedAtMs": 1797323796896,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+        "startedAtMs": 1797323796896
+      },
+      "emittedAtMs": 1797323796897
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "agentMessage",
+          "moderation": null,
+          "id": "msg_0b8e4d5d2e4771cb016b20fc14d3a487d2b799079034ae861a",
+          "text": "I’ll run `sleep 25` now.",
+          "phase": "commentary",
+          "memoryCitation": null,
+          "delivery": null,
+          "questions": null,
+          "startedAtMs": 1797323796896,
+          "completedAtMs": 1797323797241
+        },
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+        "contentTokenCount": 11,
+        "completedAtMs": 1797323797241
+      },
+      "emittedAtMs": 1797323797243
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "commandExecution",
+          "id": "exec-7eca8e5c-2a01-4bda-a22b-37e11f79a9ed",
+          "pluginId": null,
+          "scriptPath": null,
+          "command": "/bin/zsh -lc 'sleep 25'",
+          "cwd": "/tmp/capture",
+          "processId": "28352",
+          "source": "unifiedExecStartup",
+          "status": "inProgress",
+          "commandActions": [
+            {
+              "type": "unknown",
+              "command": "sleep 25"
+            }
+          ],
+          "aggregatedOutput": null,
+          "exitCode": null,
+          "durationMs": null,
+          "startedAtMs": 1797323797954,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+        "startedAtMs": 1797323797954
+      },
+      "emittedAtMs": 1797323797955
+    },
+    {
+      "method": "turn/completed",
+      "params": {
+        "threadId": "01a278d8-a4af-7c53-8c89-e11d2b6da0ce",
+        "turn": {
+          "id": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+          "clientTurnId": null,
+          "rootTurnId": "01a278d8-a4bd-72c2-9a50-b0460213e9e3",
+          "items": [],
+          "itemsView": "notLoaded",
+          "status": "interrupted",
+          "error": null,
+          "startedAt": 1797323793,
+          "completedAt": 1797323797,
+          "durationMs": 4372
+        }
+      },
+      "emittedAtMs": 1797323797971
+    }
+  ],
+  "taken": [
+    {
+      "method": "turn/started",
+      "params": {
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turn": {
+          "id": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+          "clientTurnId": null,
+          "rootTurnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+          "items": [],
+          "itemsView": "notLoaded",
+          "status": "inProgress",
+          "error": null,
+          "startedAt": 1797323799,
+          "completedAt": null,
+          "durationMs": null
+        }
+      },
+      "emittedAtMs": 1797323799676
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "userMessage",
+          "id": "01a278d8-c385-7e60-969e-94531d9ec72f",
+          "clientId": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Run the shell command `sleep 25` and then reply with the single word DONE.",
+              "text_elements": []
+            }
+          ],
+          "startedAtMs": 1797323801478,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "startedAtMs": 1797323801478
+      },
+      "emittedAtMs": 1797323801478
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "userMessage",
+          "id": "01a278d8-c385-7e60-969e-94531d9ec72f",
+          "clientId": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "Run the shell command `sleep 25` and then reply with the single word DONE.",
+              "text_elements": []
+            }
+          ],
+          "startedAtMs": 1797323801478,
+          "completedAtMs": 1797323801478
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "contentTokenCount": null,
+        "completedAtMs": 1797323801478
+      },
+      "emittedAtMs": 1797323801480
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "agentMessage",
+          "moderation": null,
+          "id": "msg_05597fc252329688016b20fc25ca7c87d2aae20d8b714d3d3a",
+          "text": "",
+          "phase": "commentary",
+          "memoryCitation": null,
+          "delivery": null,
+          "questions": null,
+          "startedAtMs": 1797323813853,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "startedAtMs": 1797323813853
+      },
+      "emittedAtMs": 1797323813853
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "agentMessage",
+          "moderation": null,
+          "id": "msg_05597fc252329688016b20fc25ca7c87d2aae20d8b714d3d3a",
+          "text": "I’ll run `sleep 25` now.",
+          "phase": "commentary",
+          "memoryCitation": null,
+          "delivery": null,
+          "questions": null,
+          "startedAtMs": 1797323813853,
+          "completedAtMs": 1797323814125
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "contentTokenCount": 11,
+        "completedAtMs": 1797323814125
+      },
+      "emittedAtMs": 1797323814130
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "commandExecution",
+          "id": "exec-195be44b-ce99-4542-b495-6ed74138f818",
+          "pluginId": null,
+          "scriptPath": null,
+          "command": "/bin/zsh -lc 'sleep 25'",
+          "cwd": "/tmp/capture",
+          "processId": "84818",
+          "source": "unifiedExecStartup",
+          "status": "inProgress",
+          "commandActions": [
+            {
+              "type": "unknown",
+              "command": "sleep 25"
+            }
+          ],
+          "aggregatedOutput": null,
+          "exitCode": null,
+          "durationMs": null,
+          "startedAtMs": 1797323814851,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "startedAtMs": 1797323814851
+      },
+      "emittedAtMs": 1797323814852
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "userMessage",
+          "id": "01a278d8-f7d4-7b43-9f45-89d030d351f2",
+          "clientId": "steer-1",
+          "content": [
+            {
+              "type": "text",
+              "text": "STEER-MARKER: also say BANANA.",
+              "text_elements": []
+            }
+          ],
+          "startedAtMs": 1797323814869,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "startedAtMs": 1797323814869
+      },
+      "emittedAtMs": 1797323814869
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "userMessage",
+          "id": "01a278d8-f7d4-7b43-9f45-89d030d351f2",
+          "clientId": "steer-1",
+          "content": [
+            {
+              "type": "text",
+              "text": "STEER-MARKER: also say BANANA.",
+              "text_elements": []
+            }
+          ],
+          "startedAtMs": 1797323814869,
+          "completedAtMs": 1797323814869
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "contentTokenCount": null,
+        "completedAtMs": 1797323814869
+      },
+      "emittedAtMs": 1797323814871
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "reasoning",
+          "id": "rs_05597fc252329688016b20fc2ae45c87d28198f1fca9653db6",
+          "summary": [],
+          "content": [],
+          "startedAtMs": 1797323819059,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "startedAtMs": 1797323819059
+      },
+      "emittedAtMs": 1797323819059
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "reasoning",
+          "id": "rs_05597fc252329688016b20fc2ae45c87d28198f1fca9653db6",
+          "summary": [],
+          "content": [],
+          "startedAtMs": 1797323819059,
+          "completedAtMs": 1797323819059
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "contentTokenCount": null,
+        "completedAtMs": 1797323819059
+      },
+      "emittedAtMs": 1797323819060
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "commandExecution",
+          "id": "exec-195be44b-ce99-4542-b495-6ed74138f818",
+          "pluginId": null,
+          "scriptPath": null,
+          "command": "/bin/zsh -lc 'sleep 25'",
+          "cwd": "/tmp/capture",
+          "processId": "84818",
+          "source": "unifiedExecStartup",
+          "status": "completed",
+          "commandActions": [
+            {
+              "type": "unknown",
+              "command": "sleep 25"
+            }
+          ],
+          "aggregatedOutput": null,
+          "exitCode": 0,
+          "durationMs": 24862,
+          "startedAtMs": 1797323814851,
+          "completedAtMs": 1797323839713
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "contentTokenCount": null,
+        "completedAtMs": 1797323839713
+      },
+      "emittedAtMs": 1797323839719
+    },
+    {
+      "method": "item/started",
+      "params": {
+        "item": {
+          "type": "agentMessage",
+          "moderation": null,
+          "id": "msg_05597fc252329688016b20fc40bfe087d2a8f72d90e0d5f362",
+          "text": "",
+          "phase": "final_answer",
+          "memoryCitation": null,
+          "delivery": null,
+          "questions": null,
+          "startedAtMs": 1797323840801,
+          "completedAtMs": null
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "startedAtMs": 1797323840801
+      },
+      "emittedAtMs": 1797323840802
+    },
+    {
+      "method": "item/completed",
+      "params": {
+        "item": {
+          "type": "agentMessage",
+          "moderation": null,
+          "id": "msg_05597fc252329688016b20fc40bfe087d2a8f72d90e0d5f362",
+          "text": "DONE BANANA",
+          "phase": "final_answer",
+          "memoryCitation": null,
+          "delivery": null,
+          "questions": null,
+          "startedAtMs": 1797323840801,
+          "completedAtMs": 1797323840916
+        },
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+        "contentTokenCount": 4,
+        "completedAtMs": 1797323840916
+      },
+      "emittedAtMs": 1797323840919
+    },
+    {
+      "method": "turn/completed",
+      "params": {
+        "threadId": "01a278d8-bc01-7141-856c-8c0a25ff2d35",
+        "turn": {
+          "id": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+          "clientTurnId": null,
+          "rootTurnId": "01a278d8-bc0f-7d22-82b0-ad60e2e6e600",
+          "items": [
+            {
+              "type": "agentMessage",
+              "moderation": null,
+              "id": "msg_05597fc252329688016b20fc40bfe087d2a8f72d90e0d5f362",
+              "text": "DONE BANANA",
+              "phase": "final_answer",
+              "memoryCitation": null,
+              "delivery": null,
+              "questions": null,
+              "startedAtMs": 1797323840801,
+              "completedAtMs": 1797323840916
+            }
+          ],
+          "itemsView": "summary",
+          "status": "completed",
+          "error": null,
+          "startedAt": 1797323799,
+          "completedAt": 1797323840,
+          "durationMs": 41375
+        }
+      },
+      "emittedAtMs": 1797323840948
+    }
+  ]
+}

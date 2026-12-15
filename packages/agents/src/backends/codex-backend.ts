@@ -150,6 +150,8 @@ export class CodexBackend implements ChatBackend {
     private selfTurnId: string | null = null;
     // A prompt that came in during that turn while the goal is active; a `turn/start` beside it would collide, so it goes out once the turn ends.
     private heldPrompt: { nativeInput: unknown[]; promptId: string | undefined } | null = null;
+    // Steers Codex answered but has not written down yet, by the id it echoes on the user message once it did.
+    private readonly unechoedSteers = new Map<string, (taken: boolean) => void>();
 
     constructor(launch: BackendLaunch, host: BackendHost, options: CodexBackendOptions) {
         this.launch = launch;
@@ -524,11 +526,25 @@ export class CodexBackend implements ChatBackend {
             return false;
         }
 
-        try {
-            await transport.request('turn/steer', { threadId: this.threadId, expectedTurnId: turnId, input: this.turnInput(input) });
+        // Codex 0.177.1 answers a steer before it writes the message down, and a stop in between drops it; only the
+        // echoed id on the user message says it was taken. No older version was checked for the id.
+        const clientId = codexFrom(this.version, 177) ? (input.promptId ?? randomUUID()) : null;
+        const echoed = clientId === null ? null : new Promise<boolean>((resolve) => this.unechoedSteers.set(clientId, resolve));
 
-            return true;
+        try {
+            await transport.request('turn/steer', {
+                threadId: this.threadId,
+                expectedTurnId: turnId,
+                input: this.turnInput(input),
+                ...(clientId === null ? {} : { clientUserMessageId: clientId })
+            });
+
+            return echoed === null ? true : await echoed;
         } catch (error) {
+            if (clientId !== null) {
+                this.unechoedSteers.delete(clientId);
+            }
+
             const rejected = error instanceof Error && error.name === 'CodexRpcError';
 
             // A compact or review turn takes no steer (codex 0.162: "cannot steer a compact turn"); the message waits for the next turn.
@@ -882,6 +898,7 @@ export class CodexBackend implements ChatBackend {
     dispose(): Promise<void> {
         const transport = this.transport;
         this.transport = null;
+        this.dropSteers();
 
         return Promise.all([transport?.dispose(), this.ordered]).then(() => undefined);
     }
@@ -915,6 +932,7 @@ export class CodexBackend implements ChatBackend {
             return;
         }
 
+        this.settleSteers(frame);
         const events = this.protocol.handle(frame);
         const replies = this.protocol.takeReplies();
 
@@ -989,11 +1007,41 @@ export class CodexBackend implements ChatBackend {
         }
     }
 
+    /* A steer is taken once Codex echoes its id on a user message of this thread; a turn that ends first left it out. */
+    private settleSteers(frame: CodexFrame): void {
+        if (this.unechoedSteers.size === 0 || !isRecord(frame.params) || frame.params.threadId !== this.threadId) {
+            return;
+        }
+
+        const item = frame.params.item;
+
+        if ((frame.method === 'item/started' || frame.method === 'item/completed') && isRecord(item) && item.type === 'userMessage') {
+            const clientId = typeof item.clientId === 'string' ? item.clientId : null;
+            const resolve = clientId === null ? undefined : this.unechoedSteers.get(clientId);
+
+            if (clientId !== null && resolve !== undefined) {
+                this.unechoedSteers.delete(clientId);
+                resolve(true);
+            }
+        } else if (frame.method === 'turn/completed') {
+            this.dropSteers();
+        }
+    }
+
+    private dropSteers(): void {
+        for (const resolve of this.unechoedSteers.values()) {
+            resolve(false);
+        }
+
+        this.unechoedSteers.clear();
+    }
+
     private handleExit(transport: CodexTransport, exitCode: number | null, stderr: string | null): void {
         if (this.transport !== transport) {
             return;
         }
 
+        this.dropSteers();
         this.transport = null;
         this.protocol.forgetPending();
         this.emit({ type: 'exit', exitCode, ...(stderr === null ? {} : { stderr }) });

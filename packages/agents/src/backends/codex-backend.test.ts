@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { flush } from '../chat/chat-session.fixture.test.ts';
+import steerCapture from '../chat/fixtures/codex-0.177.1-steer-stop.json';
 import { inProcess } from '../testing/fake-cli.ts';
 import { fakeCodexWith } from '../testing/fake-codex.ts';
 import { codexProvider } from '../testing/providers.ts';
@@ -147,4 +148,39 @@ test('a terminal left behind by its turn whose process Codex no longer lists end
     expect(events.filter((event) => event.type === 'background.ended')).toHaveLength(2);
     expect(events.at(-1)).toEqual({ type: 'background.ended', taskId: started[0]?.taskId ?? '' });
     await backend.dispose();
+});
+
+test('a steer on Codex 0.177.1 counts as taken only once Codex echoes its id, as the captured stop and run show', async () => {
+    const echoed = (frame: Record<string, unknown>): boolean => {
+        const item = (frame.params as { item?: { type?: string; clientId?: unknown } }).item;
+
+        return item?.type === 'userMessage' && item.clientId === 'steer-1';
+    };
+
+    // The stop overtook the steer, so Codex wrote no message with its id; the run that went on wrote one.
+    expect(steerCapture.stopped.some(echoed)).toBe(false);
+    expect(steerCapture.taken.filter(echoed).map((frame) => frame.method)).toEqual(['item/started', 'item/completed']);
+
+    const steer = async (steerEchoes: readonly Record<string, unknown>[], stop: boolean): Promise<{ taken: boolean; sentId: unknown }> => {
+        const requests: Array<{ method: string; params: Record<string, unknown> }> = [];
+        const fake = inProcess(fakeCodexWith({ requests, steerEchoes }));
+        const backend = new CodexBackend({ ...launch, spawn: fake.spawn }, { onEvent: () => undefined }, { client: DEFAULT_CODEX_CLIENT, version: '0.177.1' });
+        await backend.start();
+        backend.sendTurn({ text: 'slow', preamble: null, attachments: [], mentions: [], skills: [] });
+        await flush();
+        const answer = backend.steerTurn({ promptId: 'queued-1', text: 'also say BANANA', preamble: null, attachments: [], mentions: [], skills: [] });
+        await flush();
+
+        if (stop) {
+            backend.interrupt();
+        }
+
+        const taken = await answer;
+        await backend.dispose();
+
+        return { taken, sentId: requests.find((request) => request.method === 'turn/steer')?.params.clientUserMessageId };
+    };
+
+    expect(await steer(steerCapture.taken.filter(echoed), false)).toEqual({ taken: true, sentId: 'queued-1' });
+    expect(await steer([], true)).toEqual({ taken: false, sentId: 'queued-1' });
 });

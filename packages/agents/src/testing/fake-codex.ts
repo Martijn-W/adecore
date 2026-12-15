@@ -55,6 +55,9 @@ export interface FakeCodexOptions {
     cyberPrograms?: Record<string, string[]>;
     // Collects every request the client sends, in order.
     requests?: Array<{ method: string; params: Frame }>;
+    // Item frames of a capture sent after a steer is answered, with this fake's thread and turn and the steer's
+    // `clientUserMessageId`; absent sends none, as Codex 0.177.1 does for a steer a stop overtook.
+    steerEchoes?: readonly Frame[];
 }
 
 // The API's error body as Codex passes it on, in the shape T3 Code's tests hold; no capture of a real one exists yet.
@@ -873,6 +876,16 @@ export function fakeCodexWith(options: FakeCodexOptions): FakeCli {
                     }
 
                     out({ id, result: { turnId } });
+
+                    for (const echo of options.steerEchoes ?? []) {
+                        const captured = echo.params as Frame & { item: Frame };
+                        notify(echo.method as string, {
+                            ...captured,
+                            threadId,
+                            turnId,
+                            item: { ...captured.item, clientId: params.clientUserMessageId ?? null }
+                        });
+                    }
 
                     if (pendingSteer) {
                         pendingSteer = false;
