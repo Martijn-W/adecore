@@ -1,11 +1,11 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ChatAttachment, RuntimeMode } from '@adecore/agent-contracts';
 import grokInterject from '../chat/fixtures/grok-1.0.70-interject.json';
-import { fakeAcpCapture, recordedCapture } from '../testing/fake-acp-capture.ts';
+import { fakeAcpCapture, recordedCapture, type AcpPromptScript } from '../testing/fake-acp-capture.ts';
 import { fakeAcpV2With, type FakeAcpV2Options } from '../testing/fake-acp-v2.ts';
 import { fakeAcpWith, type FakeAcpOptions } from '../testing/fake-acp.ts';
 import { inProcess, type FakeCli } from '../testing/fake-cli.ts';
@@ -407,6 +407,108 @@ test('a steer between prompts, or one the agent refuses, leaves the message for 
     expect(await fake.backend.steerTurn?.(turn('refused'))).toBe(false);
     expect(fake.methods()).toContain('_x.ai/interject');
     await fake.backend.dispose();
+});
+
+describe('a steer into a silent prompt of an agent that steers with another prompt', () => {
+    const silentSpec: AcpAgentSpec = { ...SPEC, steer: 'prompt', silentPrompts: true };
+
+    // The first prompt sends no update at all, as agy's does after a failure upstream.
+    const silent = (second: AcpPromptScript): FakeCli =>
+        fakeAcpCapture({
+            sessionId: 'silent-session',
+            initialize: { protocolVersion: 1, agentCapabilities: {} },
+            sessionNew: { sessionId: 'silent-session' },
+            commands: [],
+            setConfigOption: {},
+            promptUpdates: [],
+            promptResponse: { stopReason: 'end_turn' },
+            prompts: [{ updates: [], held: true }, second]
+        });
+
+    // Refuses every `session/prompt` after the first, the way an agent that takes none while one runs would.
+    const refusing = (agent: FakeCli): FakeCli => {
+        return (io) => {
+            const program = agent(io);
+            let prompts = 0;
+
+            return {
+                onLine: (line) => {
+                    const frame = JSON.parse(line) as Frame;
+
+                    if (frame.method === 'session/prompt' && ++prompts > 1) {
+                        io.out({ jsonrpc: '2.0', id: frame.id, error: { code: -32603, message: 'A prompt is already running' } });
+
+                        return;
+                    }
+
+                    program.onLine(line);
+                }
+            };
+        };
+    };
+
+    const settled = async (steer: Promise<boolean>): Promise<boolean | 'rejected' | 'pending'> => {
+        let outcome: boolean | 'rejected' | 'pending' = 'pending';
+        steer.then(
+            (taken) => {
+                outcome = taken;
+            },
+            () => {
+                outcome = 'rejected';
+            }
+        );
+
+        for (let i = 0; i < 20; i++) {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+
+        return outcome;
+    };
+
+    test('is taken when the agent answers the silent prompt and goes on with both in one turn', async () => {
+        const fake = run(
+            {},
+            {},
+            silentSpec,
+            silent({ updates: [{ answer: 0 }, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Both heard.' } }] })
+        );
+        await fake.backend.start();
+        fake.backend.sendTurn(turn('silent'));
+        expect(await fake.backend.steerTurn?.(turn('also this'))).toBe(true);
+        expect(await fake.next('turn.done')).toMatchObject({ promptId: 'prompt-silent', state: 'done' });
+        expect(fake.events.filter((event) => event.type === 'turn.done')).toHaveLength(1);
+        expect(fake.events.find((event) => event.type === 'text.done')).toMatchObject({ text: 'Both heard.' });
+        await fake.backend.dispose();
+    });
+
+    test('is refused when the agent turns the second prompt down, and the silent turn still ends on a Stop', async () => {
+        const clock = new ManualClock();
+        const fake = run({}, { clock }, silentSpec, refusing(silent({ updates: [] })));
+        await fake.backend.start();
+        fake.backend.sendTurn(turn('silent'));
+        expect(await fake.backend.steerTurn?.(turn('also this'))).toBe(false);
+        expect(fake.events.some((event) => event.type === 'turn.done')).toBe(false);
+        fake.backend.interrupt({ byPerson: true });
+        clock.advance(STOP_DEADLINE_MS);
+        expect(fake.events.filter((event) => event.type === 'turn.done')).toEqual([expect.objectContaining({ promptId: 'prompt-silent', state: 'aborted' })]);
+        await fake.backend.dispose();
+    });
+
+    // Whether the agent took it before its process went is unknown, so the chat keeps the message for a retry.
+    test('that the agent never answers fails as unanswered once a Stop ends the process, and the turn ends once', async () => {
+        const clock = new ManualClock();
+        const fake = run({}, { clock }, silentSpec, silent({ updates: [], held: true }));
+        await fake.backend.start();
+        fake.backend.sendTurn(turn('silent'));
+        const steer = fake.backend.steerTurn!(turn('also this'));
+        expect(await settled(steer)).toBe('pending');
+
+        fake.backend.interrupt({ byPerson: true });
+        clock.advance(STOP_DEADLINE_MS);
+        expect(await settled(steer)).toBe('rejected');
+        expect(fake.events.filter((event) => event.type === 'turn.done')).toEqual([expect.objectContaining({ promptId: 'prompt-silent', state: 'aborted' })]);
+        await fake.backend.dispose();
+    });
 });
 
 test('an agent whose spec names no way to steer leaves the backend without steerTurn, so a message queues', () => {

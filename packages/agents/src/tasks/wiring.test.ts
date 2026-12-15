@@ -200,6 +200,38 @@ describe('a background command of the child', () => {
     });
 });
 
+test("a child goes on after a person stops its parent's turn, and its task settles only once the child is done", async () => {
+    await host.chats.send('lead', 'slow');
+    await until(() => turnsOf('lead').some((turn) => turn.state === 'running'));
+
+    const task = await wiring.verbs.open({ projectId: 'project', parentId: 'lead', childId: 'child', title: 'Build', prompt: 'background bash: late' });
+    await host.chats.send('child', 'background bash: late');
+    await until(() => turnsOf('child').some((turn) => turn.state === 'done'));
+
+    host.chats.cancel('lead', false, true);
+    await until(() => turnsOf('lead').every((turn) => turn.state !== 'running'));
+    await wiring.coordinator.settled();
+    await worker.settled();
+    expect(turnsOf('lead').map((turn) => turn.state)).toEqual(['aborted']);
+    expect(host.chats.get('child')!.info.background).toMatchObject([{ id: 'b-bash' }]);
+    expect(tasks.get(task.id)).toMatchObject({ status: 'open', wake: 'pending' });
+
+    for (const started of claude.started) {
+        started.runLater();
+    }
+
+    await until(() => tasks.get(task.id)?.status === 'done');
+    await until(() => tasks.get(task.id)?.wake === 'sent');
+    await worker.settled();
+    expect(tasks.get(task.id)).toMatchObject({ status: 'done', result: { text: 'the build passed', source: 'turn' } });
+    expect(turnsOf('child').map((turn) => turn.state)).toEqual(['done', 'done']);
+    // The person's Stop ended only the turn it was pressed on, so the child's result still wakes the parent.
+    expect(turnsOf('lead').map((turn) => [turn.state, turn.taskIds ?? []])).toEqual([
+        ['aborted', []],
+        ['done', [task.id]]
+    ]);
+});
+
 test('a task given to a running chat opens a turn of its own that names it, with the note of who asked', async () => {
     await host.chats.send('child', 'hello');
     await until(() => turnsOf('child').some((turn) => turn.state === 'done'));
