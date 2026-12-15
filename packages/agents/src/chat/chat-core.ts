@@ -1404,7 +1404,12 @@ export class ChatCore {
         return sending;
     }
 
-    private async sendOnce(chatId: string, text: string, extras: ChatSendExtras, uploads: ChatAttachmentUpload[]): Promise<{ queued: boolean; turnId: string }> {
+    private async sendOnce(
+        chatId: string,
+        text: string,
+        extras: ChatSendExtras,
+        uploads: ChatAttachmentUpload[]
+    ): Promise<{ queued: boolean; turnId: string }> {
         const session = this.require(chatId);
         const checked = ChatAttachmentUploadsSchema.safeParse(uploads);
 
