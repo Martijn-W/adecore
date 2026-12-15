@@ -84,7 +84,8 @@ export function chatHandlers(chats: ChatCore, providers: ProviderRegistry): { [T
                     quoteSource: payload.quoteSource,
                     references: payload.references
                 },
-                payload.attachments
+                payload.attachments,
+                payload.requestId
             ),
         'chat.uiChoice': (payload, clientId) => chats.choose(payload, clientId),
         'ui.link': (payload, clientId) => chats.linkUi(payload, clientId),

@@ -114,6 +114,9 @@ const MAX_ATTEMPTS = 2;
 const DEBOUNCE_ABOVE_BYTES = 256 * 1024;
 const DEBOUNCE_MS = 500;
 
+// Sends remembered by their request id, oldest out first; far more than a client repeats across one dropped connection.
+const RECENT_SENDS = 512;
+
 const DEFAULT_RESUME_WORDS: ResumeWords = {
     prompt: 'The app restarted while you were working on the previous message. Continue where you left off.',
     note: 'Resumed after a restart',
@@ -324,6 +327,8 @@ export class ChatCore {
     private readonly listChanges = new Map<string, number>();
     private readonly coalescers = new Map<string, DeltaCoalescer>();
     private readonly subagents: SubagentReader;
+    // A send under a request id, by chat and that id, so its repeat answers the same and sends nothing twice.
+    private readonly recentSends = new Map<string, Promise<{ queued: boolean; turnId: string }>>();
     // Clients following the conversation of a node a task opened, per row of the chat that gave it.
     private readonly childHolds = new Map<string, { parentId: string; toolUseId: string; childId: string; clients: Set<string> }>();
     /* Where Claude Code keeps the projects of its default account on this machine; empty when it has none. */
@@ -1368,7 +1373,38 @@ export class ChatCore {
      * Answers whether the message went into the chat's queue because a turn was still running. The
      * uploads become files first, so a queued message carries paths and never its own bytes.
      */
-    async send(chatId: string, text: string, extras: ChatSendExtras = {}, uploads: ChatAttachmentUpload[] = []): Promise<{ queued: boolean; turnId: string }> {
+    async send(
+        chatId: string,
+        text: string,
+        extras: ChatSendExtras = {},
+        uploads: ChatAttachmentUpload[] = [],
+        requestId?: string
+    ): Promise<{ queued: boolean; turnId: string }> {
+        if (requestId === undefined) {
+            return this.sendOnce(chatId, text, extras, uploads);
+        }
+
+        const key = `${chatId}\u0000${requestId}`;
+        const earlier = this.recentSends.get(key);
+
+        if (earlier !== undefined) {
+            return earlier;
+        }
+
+        const sending = this.sendOnce(chatId, text, extras, uploads);
+        this.recentSends.set(key, sending);
+
+        if (this.recentSends.size > RECENT_SENDS) {
+            this.recentSends.delete(this.recentSends.keys().next().value!);
+        }
+
+        // A send that failed sent nothing, so its repeat goes out as a new one.
+        sending.catch(() => this.recentSends.delete(key));
+
+        return sending;
+    }
+
+    private async sendOnce(chatId: string, text: string, extras: ChatSendExtras, uploads: ChatAttachmentUpload[]): Promise<{ queued: boolean; turnId: string }> {
         const session = this.require(chatId);
         const checked = ChatAttachmentUploadsSchema.safeParse(uploads);
 

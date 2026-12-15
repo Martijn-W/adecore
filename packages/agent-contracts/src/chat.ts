@@ -1294,7 +1294,9 @@ export const ChatSendPayloadSchema = z
         chats: z.array(ChatIdSchema).max(16).optional(),
         quoteSource: ChatQuoteSourceSchema.optional(),
         attachments: ChatAttachmentUploadsSchema.optional(),
-        references: z.array(z.string().min(1)).max(16).optional()
+        references: z.array(z.string().min(1)).max(16).optional(),
+        // Chosen by the client per message, so a send repeated after a dropped connection answers as the first one did.
+        requestId: z.string().min(1).max(128).optional()
     })
     .refine((payload) => payload.text.trim() !== '' || (payload.attachments?.length ?? 0) > 0, { message: 'A message needs text or an attachment' });
 export type ChatSendPayload = z.infer<typeof ChatSendPayloadSchema>;
