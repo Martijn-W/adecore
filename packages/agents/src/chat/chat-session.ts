@@ -3412,6 +3412,8 @@ export class ChatSession {
             this.backgroundReport = null;
         } else if (event.type === 'tool.started' && event.parentRef === null && this.backgroundReport === 'after-turn') {
             this.backgroundReport = null;
+        } else if (event.type === 'background.ended' && event.stoppedByAgent === true) {
+            // The agent ended this work itself and already knows; the CLI opens no turn to report on it.
         } else if (event.type !== 'exit' && event.type !== 'failed' && hadNativeWork && !this.hasNativeWork() && this.reportsOnBackgroundWork) {
             // A wakeup that ends inside a turn is that turn's, which is the one it woke.
             const wakeup = event.type === 'background.ended' && scheduledWakeupAt({ id: event.taskId }) !== null;

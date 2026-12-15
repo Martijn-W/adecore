@@ -350,6 +350,8 @@ export class ClaudeProtocol {
     private readonly waitingAgents = new Map<string, Extract<BackendEvent, { type: 'task.done' }>>();
     // `ScheduleWakeup` calls whose result has not come in, and the one wakeup the CLI keeps per session, with when it fires.
     private readonly wakeupCalls = new Set<string>();
+    // Background tasks the main agent ended with `TaskStop`; the CLI wakes it for none of them.
+    private readonly agentStops = new Set<string>();
     // `Agent` and `Task` calls whose result has not come in, so only a subagent's report is unwrapped.
     private readonly agentCalls = new Set<string>();
     private wakeup: { taskId: string; scheduledFor: number } | null = null;
@@ -920,8 +922,10 @@ export class ClaudeProtocol {
     }
 
     private endBackground(taskId: string, events: BackendEvent[]): void {
+        const stoppedByAgent = this.agentStops.delete(taskId);
+
         if (this.backgroundTasks.delete(taskId)) {
-            events.push({ type: 'background.ended', taskId });
+            events.push({ type: 'background.ended', taskId, ...(stoppedByAgent ? { stoppedByAgent } : {}) });
         }
     }
 
@@ -1097,6 +1101,14 @@ export class ClaudeProtocol {
 
                 if (!parentRef && block.name === 'ScheduleWakeup') {
                     this.wakeupCalls.add(ref);
+                }
+
+                if (!parentRef && block.name === 'TaskStop' && isRecord(block.input)) {
+                    const stopped = str(block.input.task_id) ?? str(block.input.shell_id);
+
+                    if (stopped) {
+                        this.agentStops.add(stopped);
+                    }
                 }
 
                 if (!parentRef && block.name === 'CronCreate') {

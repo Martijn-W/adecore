@@ -222,7 +222,8 @@ export type BackendEvent =
     // call did; `monitor` is set when the CLI's own frame already says it is one. `outputInRow` is set where what the
     // command writes streams into that call's row, so its output reads from there and not from the CLI.
     | { type: 'background.started'; taskId: string; ref: string | null; monitor: boolean; description: string | null; outputInRow?: boolean }
-    | { type: 'background.ended'; taskId: string }
+    // `stoppedByAgent` is set for work the main agent ended itself, which the CLI reports on in no turn of its own.
+    | { type: 'background.ended'; taskId: string; stoppedByAgent?: boolean }
     // `cacheTtlMs` and `cacheExpiresAt` come together, for a CLI that says how long its prompt cache lives. `cacheCleared`
     // drops both, for a conversation the CLI discarded.
     | { type: 'usage'; contextTokens?: number; contextWindow?: number; costUsd?: number; cacheTtlMs?: number; cacheExpiresAt?: number; cacheCleared?: boolean }
