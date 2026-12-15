@@ -64,7 +64,42 @@ export function MenuSubmenuRoot(props: ComponentProps<typeof BaseMenu.SubmenuRoo
 
 export const MenuTrigger = BaseMenu.Trigger;
 
-export const ContextMenuTrigger = BaseContextMenu.Trigger;
+const TEXT_FIELD = 'textarea, input, [contenteditable]:not([contenteditable="false"])';
+
+/* An input that takes no text has no editing menu to keep. */
+const NO_TEXT_INPUTS: ReadonlySet<string> = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+
+function isTextField(target: EventTarget | null): boolean {
+    const field = target instanceof Element ? target.closest(TEXT_FIELD) : null;
+
+    return field !== null && !(field instanceof HTMLInputElement && NO_TEXT_INPUTS.has(field.type));
+}
+
+export type ContextMenuTriggerProps = ComponentProps<typeof BaseContextMenu.Trigger> & {
+    /* The menu also answers a right-click on a text field inside the trigger, for a menu that brings the editing rows itself. */
+    fields?: boolean;
+};
+
+/*
+ * A text field inside the trigger keeps the menu of the platform (cut, copy, paste, spelling), which
+ * says more about the field than the menu of whatever surrounds it.
+ */
+export function ContextMenuTrigger({ fields = false, onContextMenu, ...props }: ContextMenuTriggerProps) {
+    return (
+        <BaseContextMenu.Trigger
+            {...props}
+            onContextMenu={(event) => {
+                if (!fields && isTextField(event.target)) {
+                    event.preventBaseUIHandler();
+                    // The trigger also cancels every right-click inside it from the document, which the event must not reach.
+                    event.nativeEvent.stopPropagation();
+                }
+
+                onContextMenu?.(event);
+            }}
+        />
+    );
+}
 
 export type MenuPopupProps = ComponentProps<typeof BaseMenu.Popup> & Placement;
 
