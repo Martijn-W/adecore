@@ -159,6 +159,37 @@ describe('ANSI tool output', () => {
         expect(plain('\n', { tailLines: 12 })).toBe('');
     });
 
+    test('styles only the tail it shows, the same as styling the whole output and cutting it', () => {
+        const lines = Array.from(
+            { length: 400 },
+            (_, i) => `\x1b[3${i % 8}mline ${i}\x1b]8;;https://x\nlink\x07 \x1b[1mbold\x1b[0m${i % 3 === 0 ? '\n\x1b[0m' : '\n'}`
+        );
+        const text = `\n${lines.join('')}`;
+
+        const whole = parseAnsi(text).tokens;
+        const styleAt = whole.flatMap((token) => Array.from(token.content, () => token.style));
+        const all = whole.map((token) => token.content).join('');
+        const kept = all.endsWith('\n') ? all.slice(0, -1) : all;
+
+        for (const tailLines of [0, 1, 2, 12, 500]) {
+            const shown = parseAnsi(text, { tailLines }).tokens;
+            const expected = kept
+                .split('\n')
+                .slice(tailLines === 0 ? kept.length : -tailLines)
+                .join('\n');
+            let at = kept.length - expected.length;
+
+            expect(shown.map((token) => token.content).join('')).toBe(expected);
+
+            for (const token of shown) {
+                expect(token.style).toEqual(styleAt[at]!);
+                at += token.content.length;
+            }
+        }
+
+        expect(plain('\n\n\n', { tailLines: 12 })).toBe('\n\n');
+    });
+
     test('the live tool row renders its last twelve lines with the buffered color state', () => {
         const scope: ChatScope = {
             id: 'ansi-live-test',

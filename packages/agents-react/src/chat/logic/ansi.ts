@@ -201,14 +201,21 @@ function styleOf(state: AnsiState): CSSProperties {
     return style;
 }
 
-function styledTokens(text: string): AnsiToken[] {
+/* The text from `from` on as styled runs, in the state the sequences before it left. */
+function styledTokens(text: string, from = 0): AnsiToken[] {
+    // A full reset leaves no state behind, so the scan for what holds at `from` starts at the last one before it.
+    const scanFrom = from === 0 ? 0 : Math.max(0, text.lastIndexOf('\x1b[0m', from), text.lastIndexOf('\x1b[m', from));
+    const scanned = scanFrom === 0 ? text : text.slice(scanFrom);
+    const shownFrom = from - scanFrom;
     const tokens: AnsiToken[] = [];
     let state: AnsiState = {};
     let position = 0;
 
-    for (const match of text.matchAll(ESCAPES)) {
-        if (match.index > position) {
-            tokens.push({ content: text.slice(position, match.index), style: styleOf(state) });
+    for (const match of scanned.matchAll(ESCAPES)) {
+        const start = Math.max(position, shownFrom);
+
+        if (match.index > start) {
+            tokens.push({ content: scanned.slice(start, match.index), style: styleOf(state) });
         }
 
         if (match[2] === 'm') {
@@ -218,15 +225,50 @@ function styledTokens(text: string): AnsiToken[] {
         position = match.index + match[0].length;
     }
 
-    if (position < text.length) {
-        tokens.push({ content: text.slice(position), style: styleOf(state) });
+    const start = Math.max(position, shownFrom);
+
+    if (start < scanned.length) {
+        tokens.push({ content: scanned.slice(start), style: styleOf(state) });
     }
 
     return tokens;
 }
 
+/*
+ * Where the last `lines` lines may start in the raw text, with one line to spare for a final newline,
+ * so a live tail of a long output styles only what it shows. A newline inside a sequence counts here
+ * but shows nothing, which `tailTokens` catches by finding too few lines.
+ */
+function tailStart(text: string, lines: number): number {
+    let at = text.length;
+
+    for (let seen = 0; seen <= lines; seen++) {
+        at = at === 0 ? -1 : text.lastIndexOf('\n', at - 1);
+
+        if (at < 0) {
+            return 0;
+        }
+    }
+
+    return at + 1;
+}
+
+function tailTokens(text: string, lines: number): AnsiToken[] {
+    const from = tailStart(text, lines);
+    const tokens = styledTokens(text, from);
+
+    if (from === 0) {
+        return tokens;
+    }
+
+    const plain = tokens.map((token) => token.content).join('');
+    const shown = (plain.endsWith('\n') ? plain.slice(0, -1) : plain).split('\n').length;
+
+    return shown > lines ? tokens : styledTokens(text);
+}
+
 export function parseAnsi(text: string, options: { limit?: number; tailLines?: number } = {}): { tokens: AnsiToken[]; omitted: number } {
-    const tokens = styledTokens(text);
+    const tokens = options.tailLines === undefined ? styledTokens(text) : tailTokens(text, options.tailLines);
     const plain = tokens.map((token) => token.content).join('');
     let start = 0;
     let end = plain.length;
