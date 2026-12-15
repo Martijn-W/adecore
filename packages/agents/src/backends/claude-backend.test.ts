@@ -822,6 +822,7 @@ describe('a change to a running Claude process', () => {
         expect(notes()).toEqual([]);
 
         run.backend.sendTurn(turn('answer as: claude-opus-5-20261001', 'p2'));
+
         await until(() => doneTurns(run.events) === 2);
         run.backend.sendTurn(turn('hello again', 'p3'));
         await until(() => doneTurns(run.events) === 3);
@@ -1023,6 +1024,7 @@ describe('a Stop beside a background subagent', () => {
         run.backend.sendTurn(turn('slow', 'p2'));
         await until(() => run.events.some((event) => event.type === 'turn.accepted' && event.promptId === 'p2'));
         run.backend.interrupt();
+
         await until(() => doneTurns(run.events) === 2);
         await quiet(run.events);
         expect(stoppedTasks(run.events)).toEqual([]);
@@ -1092,6 +1094,7 @@ describe('a wakeup the CLI scheduled', () => {
 
         // A turn of the person's before the wakeup's time leaves it waiting.
         run.backend.sendTurn(turn('hello', 'p2'));
+
         await until(() => doneTurns(run.events) === 2);
         expect(background(run.events)).toHaveLength(1);
 
@@ -1111,6 +1114,7 @@ describe('a wakeup the CLI scheduled', () => {
         run.backend.sendTurn(turn('wakeup: 61000', 'p1'));
         await until(() => doneTurns(run.events) === 1);
         run.backend.sendTurn(turn('wakeup: stop', 'p2'));
+
         await until(() => doneTurns(run.events) === 2);
         expect(background(run.events)).toEqual([
             ['background.started', wakeup],
@@ -1127,6 +1131,7 @@ describe('a wakeup the CLI scheduled', () => {
         run.backend.sendTurn(turn('slow', 'p2'));
         await until(() => run.events.some((event) => event.type === 'turn.accepted' && event.promptId === 'p2'));
         run.backend.interrupt();
+
         await until(() => doneTurns(run.events) === 2);
         expect(run.events.findLast((event) => event.type === 'turn.done')).toMatchObject({ state: 'aborted' });
         expect(background(run.events)).toEqual([
@@ -1142,6 +1147,7 @@ describe('a wakeup the CLI scheduled', () => {
         run.backend.sendTurn(turn('wakeup: 61000', 'p1'));
         await until(() => doneTurns(run.events) === 1);
         run.backend.sendTurn(turn('overloaded', 'p2'));
+
         await until(() => doneTurns(run.events) === 2);
         expect(run.events.findLast((event) => event.type === 'turn.done')).toMatchObject({ state: 'error' });
         expect(background(run.events)).toEqual([['background.started', wakeup]]);
@@ -1222,9 +1228,28 @@ describe('a turn the CLI goes silent in', () => {
         error: 'No word from Claude for 20 minutes, so this turn ended.'
     };
 
-    test('fails once the CLI sent nothing for the whole wait, and the process takes the next turn', async () => {
+    test("fails once the CLI sent nothing for the whole wait, sends the CLI's own interrupt, and the process takes the next turn", async () => {
         const clock = new ManualClock();
-        const run = open(fakeClaude, { clock });
+        const interrupts: unknown[] = [];
+
+        const watched: FakeCli = (io) => {
+            const program = fakeClaude(io);
+
+            return {
+                ...program,
+                onLine: (line) => {
+                    const frame = JSON.parse(line) as { type?: string; request?: { subtype?: string } };
+
+                    if (frame.type === 'control_request' && frame.request?.subtype === 'interrupt') {
+                        interrupts.push(frame);
+                    }
+
+                    program.onLine(line);
+                }
+            };
+        };
+
+        const run = open(watched, { clock });
         await run.backend.start();
         run.backend.sendTurn(turn('slow', 'p1'));
         await until(() => run.events.some((event) => event.type === 'turn.accepted'));
@@ -1236,11 +1261,15 @@ describe('a turn the CLI goes silent in', () => {
         expect(run.events.at(-1)).toEqual(silentTurn);
         expect(run.backend.running).toBe(true);
         expect(await run.backend.steerTurn(turn('also'))).toBe(false);
+        await until(() => interrupts.length === 1);
+        // The result the interrupt brings belongs to the turn that already failed.
+        await quiet(run.events);
 
         clock.advance(SILENT_TURN_MS * 2);
         expect(doneTurns(run.events)).toBe(1);
 
         run.backend.sendTurn(turn('hello', 'p2'));
+
         await until(() => doneTurns(run.events) === 2);
         expect(run.events.findLast((event) => event.type === 'turn.done')).toMatchObject({ state: 'done' });
         await run.backend.dispose();

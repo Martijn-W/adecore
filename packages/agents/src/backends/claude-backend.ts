@@ -64,7 +64,7 @@ const STEER_GRACE_MS = 30_000;
 
 /*
  * How long a turn may go without a frame from the CLI while none of its calls runs and no request waits on a person,
- * after which it fails. The model streams while it answers, so such a silence is a CLI that stopped answering; twice the
+ * after which it fails and the CLI gets its own interrupt. The model streams while it answers, so such a silence is a CLI that stopped answering; twice the
  * ten minutes after which a host may warn about a silent process, so that warning comes first.
  */
 export const SILENT_TURN_MS = 20 * 60_000;
@@ -260,6 +260,8 @@ export class ClaudeBackend implements ChatBackend {
     private turnPromptId: string | null = null;
     private readonly runningCalls = new Set<string>();
     private silence: unknown = null;
+    // The watchdog failed the turn and sent the CLI's interrupt; the result that interrupt still brings belongs to no turn.
+    private silenced = false;
     // Permission and elicitation requests the CLI waits on, by its own request id; settling one with the frame the
     // protocol built hands the SDK its answer, and with null lets the request go.
     private readonly waiting = new Map<string, (frame: unknown | null) => void>();
@@ -326,6 +328,7 @@ export class ClaudeBackend implements ChatBackend {
     sendTurn(input: TurnInput): void {
         const promptId = input.promptId ?? randomUUID();
         this.active = true;
+        this.silenced = false;
         this.turnPromptId = promptId;
         this.protocol.beginPrompt(promptId);
         this.push(this.userMessage(input, promptId));
@@ -728,6 +731,12 @@ export class ClaudeBackend implements ChatBackend {
 
             this.watchSilence();
 
+            if (event.type === 'turn.done' && this.silenced) {
+                this.silenced = false;
+
+                continue;
+            }
+
             if (event.type === 'turn.done' && this.interrupted) {
                 this.interrupted = false;
                 // A stopped turn ends in an error result (`[ede_diagnostic] ...` from Claude Code 2.1.317), which is the stop, not a failure.
@@ -960,12 +969,26 @@ export class ClaudeBackend implements ChatBackend {
         }
     }
 
-    /* Fails the turn and leaves the process alone: a silent process gets a warning, never a signal nobody pressed. */
+    /*
+     * Fails the turn and asks the CLI to stop it with its own interrupt, the request a Stop sends, so a CLI that only
+     * lost its turn takes the next message. The process gets no signal: a silent process gets a warning, never a kill.
+     */
     private endSilentTurn(): void {
         this.silence = null;
         const promptId = this.turnPromptId;
         this.interrupted = false;
         this.releaseTurn('Claude went silent before acknowledging your message');
+        const running = this.query;
+
+        if (running !== null) {
+            this.silenced = true;
+            this.protocol.noteInterrupt();
+            void running.interrupt().catch((error: unknown) => {
+                if (this.query === running) {
+                    this.failed(error);
+                }
+            });
+        }
 
         this.host.onEvent({
             type: 'turn.done',
