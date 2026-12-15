@@ -1349,6 +1349,38 @@ async function measureMount(sharedShiki: Highlighter, fixture: LongThreadFixture
     });
 }
 
+const SCROLL_STEPS = 30;
+const SCROLL_STEP_PX = 400;
+
+async function measureScroll(sharedShiki: Highlighter, fixture: LongThreadFixture): Promise<Sample> {
+    const info = createThreadInfo(null, fixture.turns);
+    const rowKinds = rowsOf(fixture.items, null).map((row) => row.kind);
+
+    return withThread(sharedShiki, { items: fixture.items, info, rowKinds: () => rowKinds }, async (scene) => {
+        await scene.mount(createElement(ChatShell, { focused: false }));
+        await scene.settle();
+        const scroller = scene.container.querySelector<HTMLElement>('.chat-scroll')!;
+        scene.begin();
+        const started = performance.now();
+
+        for (let step = 0; step < SCROLL_STEPS; step++) {
+            await act(async () => {
+                scroller.scrollTop -= SCROLL_STEP_PX;
+                scroller.dispatchEvent(new Event('scroll'));
+            });
+            await act(async () => scene.clock.step(16));
+        }
+
+        const wallMs = performance.now() - started;
+
+        return {
+            counts: { steps: SCROLL_STEPS, commits: scene.commits },
+            renders: scene.rendersOf(['Timeline', 'Scrubber']),
+            timings: { wallMs, renderMs: scene.renderMs, timelineSelfMs: scene.selfMsOf('Timeline') }
+        };
+    });
+}
+
 async function measureStream(sharedShiki: Highlighter, fixture: LongThreadFixture, stream: { fullText: string; deltas: string[] }): Promise<Sample> {
     const tailTurnId = `turn-${fixture.turns + 1}`;
     const replyId = `reply-${fixture.turns + 1}`;
@@ -1783,6 +1815,7 @@ const sharedShiki = (await createHighlighter({ themes: [SHIKI_THEME], langs: [..
 
 const workloads: Record<string, () => Promise<Sample>> = {
     'Mount of a 150-turn thread, of which it draws rowsDrawn rows': () => measureMount(sharedShiki, fixture),
+    'Scroll up 30 steps through a 150-turn thread': () => measureScroll(sharedShiki, fixture),
     'Reply streamed in 100 deltas': () => measureStream(sharedShiki, fixture, streamFixture),
     'Tool calls in 60 updates': () => measureTools(sharedShiki, fixture),
     'Markdown reply of 15 KB': () => measureMarkdown(sharedShiki, heavyMarkdown),
