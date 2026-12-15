@@ -300,29 +300,58 @@ async function claudeHost(claude: InProcessCli) {
 test.each([
     ['at once', false],
     ['once the command it left running in the background ended', true]
-])(
-    'a Codex thread whose history the API rejects fails that send with a note, and the next send starts a new thread that hears the thread %s',
-    async (_shape, serving) => {
-        const home = await mkdtemp(join(tmpdir(), 'adecore-recover-'));
-        const rejected = new Set<string>();
-        const codex = inProcess(fakeCodexWith({ rejectsHistory: rejected }));
-        const host = await AgentHost.open({
-            dataDir: home,
-            env: { HOME: home, PATH: process.env.PATH },
-            background: false,
-            command: ['claude'],
-            codexCommand: ['codex'],
-            spawn: codex.spawn
+])('a send whose Codex thread the API refuses goes on by itself in a new thread that hears the thread, %s', async (_shape, serving) => {
+    const home = await mkdtemp(join(tmpdir(), 'adecore-recover-'));
+    const rejected = new Set<string>();
+    const codex = inProcess(fakeCodexWith({ rejectsHistory: rejected }));
+    const host = await AgentHost.open({
+        dataDir: home,
+        env: { HOME: home, PATH: process.env.PATH },
+        background: false,
+        command: ['claude'],
+        codexCommand: ['codex'],
+        spawn: codex.spawn
+    });
+    const chats = host.chats;
+    const waiting: Array<() => void> = [];
+    chats.observe(() => queueMicrotask(() => waiting.splice(0).forEach((look) => look())));
+    const settled = (): boolean => chats.get('chat')?.info.activeTurnId === null && (chats.get('chat')?.info.queue ?? []).length === 0;
+    // Looked at after every chat event; no clock is involved.
+    const untilSettled = (): Promise<void> =>
+        new Promise((resolve) => {
+            const look = (): void => {
+                if (settled()) {
+                    resolve();
+                } else {
+                    waiting.push(look);
+                }
+            };
+            look();
         });
-        const chats = host.chats;
-        const waiting: Array<() => void> = [];
-        chats.observe(() => queueMicrotask(() => waiting.splice(0).forEach((look) => look())));
-        const settled = (): boolean => chats.get('chat')?.info.activeTurnId === null && (chats.get('chat')?.info.queue ?? []).length === 0;
-        // Looked at after every chat event; no clock is involved.
-        const untilSettled = (): Promise<void> =>
-            new Promise((resolve) => {
+    const turn = async (text: string): Promise<void> => {
+        await chats.send('chat', text);
+        await untilSettled();
+    };
+    const notes = (): string[] =>
+        chats
+            .get('chat')!
+            .thread.list()
+            .flatMap((item) => (item.kind === 'note' ? [item.text] : []));
+
+    try {
+        await chats.create({ chatId: 'chat', provider: 'codex', cwd: home });
+        await turn(serving ? 'the lexer reads tabs wrong\nserve' : 'the lexer reads tabs wrong');
+        const threadId = chats.get('chat')!.info.agentSessionId!;
+        rejected.add(threadId);
+
+        const launches = codex.started.length;
+
+        if (serving) {
+            // A new thread would leave the dev server behind, so the send waits in its turn and says why.
+            await chats.send('chat', 'fix it');
+            await new Promise<void>((resolve) => {
                 const look = (): void => {
-                    if (settled()) {
+                    if (notes().some((text) => text.includes('background work of the old session'))) {
                         resolve();
                     } else {
                         waiting.push(look);
@@ -330,65 +359,33 @@ test.each([
                 };
                 look();
             });
-        const turn = async (text: string): Promise<void> => {
-            await chats.send('chat', text);
+            expect(codex.started).toHaveLength(launches);
+            expect(chats.get('chat')!.info.activeTurnId).not.toBeNull();
+            expect(chats.get('chat')!.info.agentSessionId).toBeNull();
+
+            codex.started.at(-1)!.runLater();
             await untilSettled();
-        };
-        const notes = (): string[] =>
-            chats
-                .get('chat')!
-                .thread.list()
-                .flatMap((item) => (item.kind === 'note' ? [item.text] : []));
-
-        try {
-            await chats.create({ chatId: 'chat', provider: 'codex', cwd: home });
-            await turn(serving ? 'the lexer reads tabs wrong\nserve' : 'the lexer reads tabs wrong');
-            const threadId = chats.get('chat')!.info.agentSessionId!;
-            rejected.add(threadId);
-
+        } else {
             await turn('fix it');
-            const failed = chats.get('chat')!;
-            expect(
-                failed.thread
-                    .list()
-                    .filter((item) => item.kind === 'turn')
-                    .map((item) => item.kind === 'turn' && item.state)
-            ).toEqual(['done', 'error']);
-            expect(notes().filter((text) => text.includes("could not verify this conversation's encrypted history"))).toHaveLength(1);
-            // The API's body, headers and all, stays out of the thread.
-            expect(notes().some((text) => text.includes('x-codex-turn-state'))).toBe(false);
-            expect(failed.info.agentSessionId).toBeNull();
-            const launches = codex.started.length;
-
-            if (serving) {
-                // A new thread would leave the dev server behind, so the send waits for it and says why.
-                expect(await chats.send('chat', 'fix it, please')).toMatchObject({ queued: true });
-                expect(codex.started).toHaveLength(launches);
-                expect(notes().some((text) => text.includes('background work of the old session'))).toBe(true);
-                expect(chats.get('chat')!.info.agentSessionId).toBeNull();
-
-                codex.started.at(-1)!.runLater();
-                await untilSettled();
-            } else {
-                // The new thread hears the conversation only with the next send, so until then it has nothing to compact.
-                expect(() => chats.compact('chat')).toThrow('has not handed its earlier conversation to Codex yet');
-                await turn('fix it, please');
-            }
-
-            const items = chats.get('chat')!.thread.list();
-            expect(codex.started).toHaveLength(launches + 1);
-            const reply = items.findLast((item) => item.kind === 'assistant');
-            expect(reply?.kind === 'assistant' ? reply.text : '').toContain('the lexer reads tabs wrong');
-            expect(reply?.kind === 'assistant' ? reply.text : '').toContain('fix it, please');
-            // A resume keeps the thread's id; only a new thread has another.
-            expect(chats.get('chat')!.info.agentSessionId).not.toBeNull();
-            expect(chats.get('chat')!.info.agentSessionId).not.toBe(threadId);
-            // The failed send went out once and was never resent by itself.
-            expect(items.filter((item) => item.kind === 'user' && item.text === 'fix it')).toHaveLength(1);
-            expect(chats.get('chat')!.historyOwed).toBe(false);
-        } finally {
-            await host.close();
-            await rm(home, { recursive: true, force: true });
         }
+
+        const items = chats.get('chat')!.thread.list();
+        expect(items.filter((item) => item.kind === 'turn').map((item) => item.kind === 'turn' && item.state)).toEqual(['done', 'done']);
+        expect(notes().filter((text) => text.includes('Your message went on in a new session'))).toHaveLength(1);
+        // The API's body, headers and all, stays out of the thread.
+        expect(notes().some((text) => text.includes('x-codex-turn-state'))).toBe(false);
+        expect(codex.started).toHaveLength(launches + 1);
+        const reply = items.findLast((item) => item.kind === 'assistant');
+        expect(reply?.kind === 'assistant' ? reply.text : '').toContain('the lexer reads tabs wrong');
+        expect(reply?.kind === 'assistant' ? reply.text : '').toContain('fix it');
+        // A resume keeps the thread's id; only a new thread has another.
+        expect(chats.get('chat')!.info.agentSessionId).not.toBeNull();
+        expect(chats.get('chat')!.info.agentSessionId).not.toBe(threadId);
+        // The send went on by itself in its own turn, so the thread shows it once.
+        expect(items.filter((item) => item.kind === 'user' && item.text === 'fix it')).toHaveLength(1);
+        expect(chats.get('chat')!.historyOwed).toBe(false);
+    } finally {
+        await host.close();
+        await rm(home, { recursive: true, force: true });
     }
-);
+});

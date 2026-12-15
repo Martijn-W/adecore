@@ -42,7 +42,14 @@ import { isBackgroundWork, reportsOnBackgroundWork, runningInBackground, type Ba
 import type { ChatTitleInput } from './chat-title.ts';
 import { lastReplySince, type TranscriptMark } from './claude-transcript.ts';
 import { limitedTurn, limitResumeAt, limitResumeWake } from './limit-resume.ts';
-import { LOST_CONVERSATION_WAIT, lostConversationHandoff, lostConversationNote, namesLostConversation, sentToNewSessionNote } from './lost-conversation.ts';
+import {
+    LOST_CONVERSATION_WAIT,
+    lostConversationHandoff,
+    lostConversationNote,
+    namesLostConversation,
+    rejectedHistoryNote,
+    sentToNewSessionNote
+} from './lost-conversation.ts';
 import { lostWorkNote, lostWorkNoteId, toldLost, type LostWork } from './lost-work.ts';
 import { messageWaitNote, shortLabel } from './message-wait.ts';
 import { isMainAgentOutput, ThreadProjector } from './projector.ts';
@@ -292,6 +299,10 @@ export class ChatSession {
     private launchedResume: string | null = null;
     // Set once the CLI's conversation is lost, until the new session launches.
     private conversationLost = false;
+    // A send whose Codex thread refused its history, held in its open turn until the old session's background work ends.
+    private lostSend: { turnId: string; input: TurnInput; handoff: string | null } | null = null;
+    // What the last turn sent, kept past its acceptance: Codex refuses a thread's history only after it took the turn.
+    private sentTurn: { turnId: string; input: TurnInput } | null = null;
     // The last main-chain reply the running process streamed, and how far a turn start read its transcript.
     private streamedReply: string | null = null;
     private transcriptMark: TranscriptMark | null = null;
@@ -976,6 +987,7 @@ export class ChatSession {
     }
 
     private drainQueue(asked = false): void {
+        this.sendLostWhenFree();
         this.sendQueued(asked);
         this.syncQueueHeld();
     }
@@ -1132,6 +1144,14 @@ export class ChatSession {
 
                 this.options.persist();
             }
+
+            return;
+        }
+
+        // A held Codex send has no turn in the CLI to interrupt; stopping it lets it go.
+        if (this.lostSend?.turnId === turnId) {
+            this.lostSend = null;
+            this.receive(this.generation, { type: 'turn.done', state: 'aborted', costUsd: 0 });
 
             return;
         }
@@ -2528,6 +2548,7 @@ export class ChatSession {
         this.pendingPreambles = this.preambles;
         // A prompt with a preamble carries every preamble that waited, the earlier conversation among them.
         this.submission = { turnId, input: { ...input, promptId: randomUUID() }, carriesHistory: this.pendingHistory && input.preamble !== null };
+        this.sentTurn = { turnId, input };
         const submission = this.submission;
         this.options.persist();
 
@@ -3145,7 +3166,20 @@ export class ChatSession {
         // The new session resumes nothing, so it cannot be lost the same way and the send goes on at most once.
         if (cause === 'transcript-gone' && turnId !== null && submission?.turnId === turnId) {
             const said = event.type === 'exit' ? event.stderr : event.type === 'turn.done' ? event.error : undefined;
-            this.sendInNewSession(turnId, submission.input, handoff, said ?? '');
+            this.sendInNewSession(turnId, submission.input, handoff, sentToNewSessionNote(said ?? ''));
+
+            return null;
+        }
+
+        // A new Codex thread means a new process, which would end the background work the old one runs; the send waits for it.
+        const sent = this.sentTurn;
+
+        if (cause === 'history-rejected' && turnId !== null && sent?.turnId === turnId) {
+            this.lostSend = { turnId, input: sent.input, handoff };
+            this.conversationLost = true;
+            this.emit([this.thread.patchInfo({ agentSessionId: null })]);
+            this.options.persist();
+            this.sendLostWhenFree();
 
             return null;
         }
@@ -3190,8 +3224,33 @@ export class ChatSession {
         return { type: 'exit', exitCode: event.exitCode };
     }
 
+    /* Sends a held Codex send once the old session runs nothing in the background; until then a note says why it waits. */
+    private sendLostWhenFree(): void {
+        const lost = this.lostSend;
+
+        if (lost === null) {
+            return;
+        }
+
+        if (this.processWorks()) {
+            const id = `lost-wait-${lost.turnId}`;
+
+            if (this.thread.get(id) === undefined) {
+                this.emit([
+                    this.thread.upsert({ id, kind: 'note', createdAt: this.clock.now(), turnId: lost.turnId, level: 'info', text: LOST_CONVERSATION_WAIT })
+                ]);
+                this.options.persist();
+            }
+
+            return;
+        }
+
+        this.lostSend = null;
+        this.sendInNewSession(lost.turnId, lost.input, lost.handoff, rejectedHistoryNote());
+    }
+
     /* The turn stays open and its send goes to a new session behind the handoff, so the thread shows the message once. */
-    private sendInNewSession(turnId: string, input: TurnInput, handoff: string | null, said: string): void {
+    private sendInNewSession(turnId: string, input: TurnInput, handoff: string | null, note: string): void {
         // The refusing process read nothing and exits on its own; its exit must not end the turn that goes on.
         this.backend?.stop();
         this.backend = null;
@@ -3203,7 +3262,7 @@ export class ChatSession {
 
         this.emit([
             this.thread.patchInfo({ agentSessionId: null }),
-            this.thread.upsert({ id: newId('note'), kind: 'note', createdAt: now, turnId, level: 'warning', text: sentToNewSessionNote(said) }),
+            this.thread.upsert({ id: newId('note'), kind: 'note', createdAt: now, turnId, level: 'warning', text: note }),
             ...(handoff === null ? [] : [this.thread.upsert(saidNote(turnId, now, handoff))])
         ]);
 

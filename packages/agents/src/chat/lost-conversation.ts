@@ -25,6 +25,9 @@ const SENT_TO_NEW_SESSION_NOTE =
 const REJECTED_HISTORY_NOTE =
     "Codex could not verify this conversation's encrypted history. Send your message again to go on in a new session, which reads this thread as text first.";
 
+const REJECTED_HISTORY_SENT_NOTE =
+    "Codex could not verify this conversation's encrypted history. Your message went on in a new session, which read this thread as text first.";
+
 /* Why a send waits while the chat owes a new session but background work still runs in the old one, which a new session would leave behind. */
 export const LOST_CONVERSATION_WAIT =
     'Your message is queued until the background work of the old session ends, since the new session would leave it behind. Stop that work to go on now.';
@@ -42,6 +45,11 @@ export function lostConversationNote(cause: LostConversation, said: string): str
 /* The note under a send that found the transcript gone and went on in a new session; Claude Code's own words fold open below it. */
 export function sentToNewSessionNote(said: string): string {
     return `${SENT_TO_NEW_SESSION_NOTE}\n\n${fenced(said.trim())}`;
+}
+
+/* The note under a Codex send whose history was refused and that went on in a new session; the API's error body stays out, as above. */
+export function rejectedHistoryNote(): string {
+    return REJECTED_HISTORY_SENT_NOTE;
 }
 
 /*
