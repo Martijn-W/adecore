@@ -173,6 +173,24 @@ function ReadyImage({ chatId, attachment, prompt, transparent }: { chatId: strin
                         actions={lightboxActions}
                         open={lightbox}
                         onOpenChange={setLightbox}
+                        menu={[
+                            openFile !== undefined && { id: 'image.open', group: 'open', label: t('generatedImage.open'), icon: ExternalLink, run: openFile },
+                            save !== undefined && {
+                                id: 'image.save',
+                                group: 'open',
+                                label: t('generatedImage.save'),
+                                icon: FolderDown,
+                                disabled: saving,
+                                run: () => void save()
+                            },
+                            prompt !== null && {
+                                id: 'image.copyPrompt',
+                                group: 'copy',
+                                label: t('generatedImage.copyPrompt'),
+                                icon: Copy,
+                                run: () => copyText(prompt)
+                            }
+                        ]}
                     />
                     {source.url !== null && (
                         <Surface

@@ -8,6 +8,7 @@ import { useChatHost } from '../../../host/host';
 import { useChatScope } from '../../../scope';
 import { useChats } from '../../../state/chats';
 import { useChatActions } from '../../actions';
+import { threadMenuActions } from '../../logic/thread-menu-actions';
 import { hasToolBody, toolFailed } from '../../logic/tools';
 import { workflowCounts, workflowDescription, workflowPhases, type WorkflowCounts, type WorkflowPhaseView } from '../../logic/workflow';
 import { useSubagentSupport } from '../../subagent-support';
@@ -104,6 +105,7 @@ export function WorkflowRow({
     };
 
     const failed = toolFailed(tool);
+    const stoppable = running && Boolean(chatId) && Boolean(workflow.taskId);
 
     const header = (
         <>
@@ -125,7 +127,10 @@ export function WorkflowRow({
 
     return (
         <div data-find-item={place === 'thread' ? tool.id : undefined} className="mb-1">
-            <div className="flex items-center gap-1">
+            <div
+                ref={threadMenuActions([stoppable && { id: 'workflow.stop', group: 'danger', label: t('activity.stop'), icon: Square, run: stop }])}
+                className="flex items-center gap-1"
+            >
                 <div className="min-w-0 grow">
                     {opens ? (
                         <button className={headerClasses} onClick={() => setOpen((value) => !value)}>
@@ -135,7 +140,7 @@ export function WorkflowRow({
                         <div className={headerClasses}>{header}</div>
                     )}
                 </div>
-                {running && chatId && workflow.taskId && <IconButton icon={Square} size="xs" label={t('activity.stop')} onClick={stop} />}
+                {stoppable && <IconButton icon={Square} size="xs" label={t('activity.stop')} onClick={stop} />}
             </div>
             {open && opens && <ToolBody tool={tool} chatId={chatId} />}
             <div className="mt-1.5 ml-6">

@@ -4,6 +4,7 @@ import { Ellipsis, Maximize2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useChatHost } from '../../../host/host';
 import { useChatScope } from '../../../scope';
+import { threadMenuActions } from '../../logic/thread-menu-actions';
 import { useVisualDialog } from '../../visuals';
 import { HostMenuItems } from '../HostMenuItems';
 import { VisualFrame } from '../VisualFrame';
@@ -29,7 +30,13 @@ export function VisualRow({ chatId, visual }: { chatId: string; visual: ChatVisu
 
     return (
         <ErrorBoundary label={t('visuals.renderFailed')} resetKeys={[visual]} compact className="relative rounded-lg">
-            <div className="group/visual relative">
+            <div
+                ref={threadMenuActions([
+                    { id: 'visual.expand', group: 'open', label: t('visuals.expand'), icon: Maximize2, run: () => open('expand') },
+                    { id: 'visual.remove', group: 'danger', label: t('visuals.remove'), icon: Trash2, run: () => open('remove') }
+                ])}
+                className="group/visual relative"
+            >
                 <VisualFrame chatId={chatId} visual={visual} />
                 <Surface
                     role="toolbar"
@@ -43,7 +50,7 @@ export function VisualRow({ chatId, visual }: { chatId: string; visual: ChatVisu
                             <Menu.Popup align="end">
                                 <HostMenuItems actions={extra} />
                                 {extra.length > 0 && <Menu.Separator />}
-                                <Menu.Item onClick={() => open('remove')}>
+                                <Menu.Item className="text-status-error" onClick={() => open('remove')}>
                                     <Icon icon={Trash2} size={14} /> {t('visuals.remove')}
                                 </Menu.Item>
                             </Menu.Popup>

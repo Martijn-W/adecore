@@ -1,11 +1,12 @@
 import { ButtonGroup, CloseButton, Dialog, Icon, IconButton, Tooltip } from '@adecore/ui';
 import { formatNumber } from '@adecore/ui/format';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, ImageOff, Minus, Plus, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff, Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ResourceUrl } from '../../host/host';
 import { BUTTON_STEP, clamped, MAX_SCALE, MIN_SCALE, START, stepped, wheeled, zoomed, type Bounds, type Point, type View } from '../logic/lightbox';
+import { threadMenuActions, type ThreadMenuOffer } from '../logic/thread-menu-actions';
 import { DisplayImage } from './DisplayImage';
 
 interface LightboxImage {
@@ -340,13 +341,16 @@ interface ImageThumbProps {
     /* Whether the lightbox is open, for a caller that opens it from a control of its own; left out, the thumbnail keeps it. */
     open?: boolean;
     onOpenChange?(open: boolean): void;
+    /* What a right-click on the picture offers in the thread's menu, beside opening it large. */
+    menu?: ThreadMenuOffer;
 }
 
 /*
  * A thumbnail that opens the same image large. The button is the picture, so there is nothing to aim at.
  * The image is bytes where the host keeps them; until they are here a quiet square stands in for it.
  */
-export function ImageThumb({ source, alt, className, aspect, actions, open: openProp, onOpenChange }: ImageThumbProps) {
+export function ImageThumb({ source, alt, className, aspect, actions, open: openProp, onOpenChange, menu = [] }: ImageThumbProps) {
+    const { t } = useTranslation('agent-chat');
     const key = useId();
     const buttonRef = useRef<HTMLButtonElement>(null);
     const context = useContext(ImageGroupContext);
@@ -389,6 +393,8 @@ export function ImageThumb({ source, alt, className, aspect, actions, open: open
         );
     }
 
+    const openLarge = (): void => (group === null ? setOpen(true) : group.open(key));
+
     return (
         <>
             <button
@@ -396,9 +402,17 @@ export function ImageThumb({ source, alt, className, aspect, actions, open: open
                 type="button"
                 className={clsx('block overflow-hidden rounded-lg border border-border', aspect !== undefined && 'w-full')}
                 style={ratio}
-                onClick={() => (group === null ? setOpen(true) : group.open(key))}
+                onClick={openLarge}
             >
-                <DisplayImage src={src} alt={alt} className={clsx(aspect !== undefined && 'size-full object-contain', className)} />
+                <DisplayImage
+                    ref={threadMenuActions([
+                        ...menu,
+                        { id: 'image.openLarge', group: 'open', label: t('generatedImage.openLarge'), icon: Maximize2, run: openLarge }
+                    ])}
+                    src={src}
+                    alt={alt}
+                    className={clsx(aspect !== undefined && 'size-full object-contain', className)}
+                />
             </button>
             {group === null && <Lightbox images={[{ key, src, alt, element: null }]} index={0} open={open} onOpenChange={setOpen} actions={actions} />}
         </>

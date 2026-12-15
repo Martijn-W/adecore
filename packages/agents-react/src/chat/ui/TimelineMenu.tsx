@@ -1,5 +1,5 @@
 import { ContextMenu, copyText, DisabledReason, EDIT_SHORTCUTS, Icon, Kbd, selectAllWithin } from '@adecore/ui';
-import { BookmarkPlus, BookmarkX, Braces, Copy, Eye, FileText, GitFork, MessageSquare, MoveHorizontal, Pencil, Scan } from 'lucide-react';
+import { BookmarkPlus, BookmarkX, Braces, Copy, ExternalLink, Eye, FileText, GitFork, Link, MessageSquare, MoveHorizontal, Pencil, Scan } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatHost } from '../../host/host';
@@ -8,6 +8,7 @@ import { useChatRow } from '../../state/chats';
 import { useProviders } from '../../state/providers';
 import { placeBookmark, removeBookmark, useBookmarkNaming } from '../bookmarks';
 import { forkRefusal, turnIdOfRow } from '../logic/fork';
+import type { ThreadMenuAction } from '../logic/thread-menu-actions';
 import { markdownOf, messageTextOf } from '../logic/timeline-copy';
 import type { TimelineTarget } from '../logic/timeline-target';
 import { rememberReadingWidth, useChatPreferences } from '../preferences';
@@ -53,8 +54,28 @@ export function TimelineMenuPopup({
         }
     };
 
+    const link = target.link ?? null;
+    const offered = target.actions ?? [];
+    const opening = offered.filter((action) => action.group === 'open');
+    const viewing = offered.filter((action) => action.group === 'view');
+    const ending = offered.filter((action) => action.group === 'danger');
+    const opensFile = target.path !== null && fileLinks !== null;
+    const forks = chatId !== null && turnId !== null && fork !== null;
+
     return (
         <ContextMenu.Popup>
+            {opensFile && (
+                <ContextMenu.Item onClick={openInPreview}>
+                    <Icon icon={Eye} size={14} /> {t('timeline.menu.openInPreview')}
+                </ContextMenu.Item>
+            )}
+            {link !== null && (
+                <ContextMenu.Item onClick={() => window.open(link, '_blank', 'noopener,noreferrer')}>
+                    <Icon icon={ExternalLink} size={14} /> {t('timeline.menu.openLink')}
+                </ContextMenu.Item>
+            )}
+            <OfferedItems actions={opening} />
+            {(opensFile || link !== null || opening.length > 0) && <ContextMenu.Separator />}
             <ContextMenu.Item disabled={target.selection === ''} onClick={() => copyText(target.selection)}>
                 <Icon icon={Copy} size={14} /> {t('common.action.copy')} <Kbd shortcut={EDIT_SHORTCUTS.copy} />
             </ContextMenu.Item>
@@ -73,7 +94,14 @@ export function TimelineMenuPopup({
                     <Icon icon={FileText} size={14} /> {t('timeline.menu.copyMarkdown')}
                 </ContextMenu.Item>
             )}
-            {chatId !== null && turnId !== null && fork !== null && (
+            {link !== null && (
+                <ContextMenu.Item onClick={() => copyText(link)}>
+                    <Icon icon={Link} size={14} /> {t('timeline.menu.copyLink')}
+                </ContextMenu.Item>
+            )}
+            <OfferedItems actions={offered.filter((action) => action.group === 'copy')} />
+            {(forks || (chatId !== null && markable !== null)) && <ContextMenu.Separator />}
+            {forks && (
                 <DisabledReason reason={forkBlocked}>
                     <ContextMenu.Item disabled={forkBlocked !== null} onClick={() => fork(chatId, turnId)}>
                         <Icon icon={GitFork} size={14} /> {t('timeline.menu.forkFromHere')}
@@ -85,22 +113,35 @@ export function TimelineMenuPopup({
             <ContextMenu.Item onClick={() => selectAllWithin(thread.current)}>
                 <Icon icon={Scan} size={14} /> {t('common.action.selectAll')}
             </ContextMenu.Item>
-            {target.path !== null && fileLinks !== null && (
+            {(column || viewing.length > 0) && (
                 <>
                     <ContextMenu.Separator />
-                    <ContextMenu.Item onClick={openInPreview}>
-                        <Icon icon={Eye} size={14} /> {t('timeline.menu.openInPreview')}
-                    </ContextMenu.Item>
+                    <OfferedItems actions={viewing} />
+                    {column && <ReadingWidthSubmenu />}
                 </>
             )}
-            {column && (
+            {ending.length > 0 && (
                 <>
                     <ContextMenu.Separator />
-                    <ReadingWidthSubmenu />
+                    <OfferedItems actions={ending} />
                 </>
             )}
         </ContextMenu.Popup>
     );
+}
+
+/* What the part of a row under the pointer offers, as its own component named it. */
+function OfferedItems({ actions }: { actions: readonly ThreadMenuAction[] }) {
+    return actions.map((action) => (
+        <ContextMenu.Item
+            key={action.id}
+            className={action.group === 'danger' ? 'text-status-error' : undefined}
+            disabled={action.disabled}
+            onClick={() => action.run()}
+        >
+            <Icon icon={action.icon} size={14} /> {action.label}
+        </ContextMenu.Item>
+    ));
 }
 
 /*

@@ -1,9 +1,9 @@
 import type { ChatCheckpointDiff, ChatCheckpointFile, ChatFileChange, ChatToolItem } from '@adecore/agent-contracts';
-import { Button, Icon, LazyBoundary, MiddleTruncate, ScrollArea, Spinner, lazyNamed, useTickingText } from '@adecore/ui';
+import { Button, copyText, Icon, LazyBoundary, MiddleTruncate, ScrollArea, Spinner, lazyNamed, useTickingText } from '@adecore/ui';
 import { formatClockDuration, formatElapsedShort } from '@adecore/ui/format';
 import clsx from 'clsx';
 import i18next from 'i18next';
-import { ChevronRight, FileDiff, X } from 'lucide-react';
+import { ChevronRight, FileDiff, SquareTerminal, UnfoldVertical, X } from 'lucide-react';
 import { Fragment, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatThreadTurn } from '../../../chat-sink';
@@ -16,6 +16,7 @@ import { useAwaitsApproval, useCurrentItem } from '../../../state/chats';
 import { useChatActions } from '../../actions';
 import { formatBytes } from '../../attachments';
 import { lookKey, lookRunOf, type LookRun } from '../../logic/command-looks';
+import { threadMenuActions, type ThreadMenuAction } from '../../logic/thread-menu-actions';
 import {
     exitCodeOf,
     fileChanges,
@@ -293,6 +294,15 @@ function useWhole<T>(fetch: (() => Promise<T>) | null): Whole<T> {
     return { state, load };
 }
 
+/* The rest of a beginning as the thread's menu offers it, on the beginning itself and on the line under it. */
+function wholeMenu<T>({ state, load }: Whole<T>, label: string): ThreadMenuAction[] {
+    if (load === null || state.status === 'loaded') {
+        return [];
+    }
+
+    return [{ id: 'work.whole', group: 'view', label, icon: UnfoldVertical, disabled: state.status === 'loading', run: load }];
+}
+
 /* The line under a beginning that offers the rest: its size when known, and a retry after a failure. */
 function WholeBar<T>({ whole, label, failedLabel, bytes }: { whole: Whole<T>; label: string; failedLabel: string; bytes?: number | undefined }) {
     const { t } = useTranslation('agent-chat');
@@ -306,7 +316,7 @@ function WholeBar<T>({ whole, label, failedLabel, bytes }: { whole: Whole<T>; la
     const loading = state.status === 'loading';
 
     return (
-        <div className="flex items-center gap-2 py-1.5 font-sans text-xs text-text-faint">
+        <div ref={threadMenuActions(wholeMenu(whole, label))} className="flex items-center gap-2 py-1.5 font-sans text-xs text-text-faint">
             {failed && <span className="text-status-error">{failedLabel}</span>}
             {!failed && bytes !== undefined && <span>{t('work.wholeSize', { size: formatBytes(bytes) })}</span>}
             <Button size="xs" variant="secondary" disabled={loading} onClick={load}>
@@ -352,6 +362,7 @@ function DiffBody({ tool, entries, patched, chatId }: { tool: ChatToolItem; entr
             {hasOutput(text) && !patched && (
                 <div className="border-t border-border px-3 py-2">
                     <ScrollArea
+                        ref={threadMenuActions(wholeMenu(whole, t('work.showFullOutput')))}
                         render={<pre />}
                         data-find-field="output"
                         className="max-h-64"
@@ -385,6 +396,7 @@ function ToolOutput({ tool, chatId }: { tool: ChatToolItem; chatId: string | und
         <>
             {hasOutput(rest) && (
                 <ScrollArea
+                    ref={threadMenuActions(wholeMenu(whole, t('work.showFullOutput')))}
                     render={<pre />}
                     data-find-field="output"
                     className="max-h-64"
@@ -449,6 +461,17 @@ function OwnToolBody({ tool, chatId }: { tool: ChatToolItem; chatId?: string | u
     );
 }
 
+/* "Copy command" in the thread's menu, for a call that ran one. */
+function useCopyCommand(command: string | null): ThreadMenuAction | null {
+    const { t } = useTranslation('agent-chat');
+
+    if (command === null || command === '') {
+        return null;
+    }
+
+    return { id: 'work.copyCommand', group: 'copy', label: t('backgroundCommand.copy'), icon: SquareTerminal, run: () => copyText(command) };
+}
+
 /*
  * One settled tool call: a line, and what it was asked and answered behind it. An image the call
  * looked at is drawn under the line. `icon`, `label` and `failed` let a row that knows the call better name it.
@@ -480,9 +503,10 @@ export function WorkRow({
     const opens = hasToolBody(tool);
     const shell = shellCommand(tool.name, tool.input);
     const run = detail === undefined && icon === undefined && label === undefined ? lookRunOf(tool, host.commandLooks, host.toolLooks) : null;
+    const copyCommand = useCopyCommand(shell);
 
     return (
-        <div data-find-item={tool.id} className={nested ? 'ml-6' : undefined}>
+        <div ref={threadMenuActions([copyCommand])} data-find-item={tool.id} className={nested ? 'ml-6' : undefined}>
             <ToggleLine
                 icon={run === null ? (icon ?? toolIcon(tool.name)) : <run.look.Mark size={12} />}
                 label={run === null ? (label ?? tool.name) : run.label}
@@ -527,9 +551,10 @@ export function WorkLiveRow({ chatId, tool: derived }: { chatId: string; tool: C
     const run = lookRunOf(tool, commandLooks, toolLooks);
     const awaiting = useAwaitsApproval(chatId, tool.toolUseId);
     const { t } = useTranslation('agent-chat');
+    const copyCommand = useCopyCommand(shellCommand(tool.name, tool.input));
 
     return (
-        <div>
+        <div ref={threadMenuActions([copyCommand])}>
             <ToggleLine
                 icon={run === null ? toolIcon(tool.name) : <run.look.Mark size={12} />}
                 label={run === null ? tool.name : run.label}

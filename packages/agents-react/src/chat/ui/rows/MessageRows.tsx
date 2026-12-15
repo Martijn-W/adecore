@@ -16,6 +16,7 @@ import { Button, Icon, IconButton, MiddleTruncate, Tooltip, useTickingText } fro
 import { formatAgo, formatElapsedShort, formatMoment, formatTokens } from '@adecore/ui/format';
 import clsx from 'clsx';
 import {
+    ArrowUpRight,
     Bot,
     Brain,
     ChevronDown,
@@ -24,7 +25,10 @@ import {
     CircleMinus,
     CircleX,
     Clock,
+    Download,
+    ExternalLink,
     File,
+    FolderDown,
     Info,
     MessageCircleQuestionMark,
     Reply,
@@ -32,7 +36,7 @@ import {
     SquareTerminal,
     TriangleAlert
 } from 'lucide-react';
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CliMark } from '../../../agents/AgentModelLabel';
 import { useChatHost, type CommandLookSent, type ReplyAuthor } from '../../../host/host';
@@ -45,6 +49,7 @@ import { fileBadge, formatBytes, isImageAttachment } from '../../attachments';
 import { referenceTokens } from '../../chat-references';
 import { selectionSwitchText } from '../../logic/selection-switch';
 import { thoughtLine, thoughtPreview } from '../../logic/thought';
+import { threadMenuActions, type ThreadMenuAction } from '../../logic/thread-menu-actions';
 import { toolStartedAt, toolSummary, toolSummaryIsPath } from '../../logic/tools';
 import { presentReferences } from '../../mentions';
 import { splitQuote } from '../../quote';
@@ -82,40 +87,88 @@ function useReplyAuthor(chatId: string) {
     return context !== null && context.chatId === undefined ? null : author;
 }
 
+/* What the host lets a person do with a file of a message, for the thread's menu. */
+function useAttachmentMenu(chatId: string, attachment: ChatAttachment): ThreadMenuAction[] {
+    const { t } = useTranslation('agent-chat');
+    const { id } = useChatScope();
+    const { open, saveToProject } = useChatHost().attachments;
+    const menu: ThreadMenuAction[] = [];
+
+    if (open !== undefined) {
+        menu.push({
+            id: 'image.open',
+            group: 'open',
+            label: t('generatedImage.open'),
+            icon: ExternalLink,
+            run: () => open(id, chatId, attachment.id, attachment.name)
+        });
+    }
+
+    if (saveToProject !== undefined) {
+        menu.push({
+            id: 'image.save',
+            group: 'open',
+            label: t('generatedImage.save'),
+            icon: FolderDown,
+            // The host's dialog shows why a save failed.
+            run: () => void saveToProject(id, chatId, attachment.id, attachment.name).catch(() => undefined)
+        });
+    }
+
+    return menu;
+}
+
 /*
  * A file attached to a message that is not a picture. `download` is what saves a blob URL: the shell
  * hands a link that opens a window to the system browser, which cannot reach a blob of this page.
  */
 function AttachmentLink({ chatId, attachment }: { chatId: string; attachment: ChatAttachment }) {
+    const { t } = useTranslation('agent-chat');
     const { id } = useChatScope();
     const { url } = useHostAttachmentUrl(id, chatId, attachment.id);
     const badge = fileBadge(attachment.name);
+    const link = useRef<HTMLAnchorElement>(null);
+    const menu = useAttachmentMenu(chatId, attachment);
+
+    const download: ThreadMenuAction = {
+        id: 'attachment.download',
+        group: 'open',
+        label: t('timeline.menu.download'),
+        icon: Download,
+        disabled: url === null,
+        run: () => link.current?.click()
+    };
 
     return (
-        <Tooltip label={attachment.name}>
-            <a
-                href={url ?? undefined}
-                download={attachment.name}
-                target="_blank"
-                rel="noreferrer"
-                aria-disabled={url === null}
-                className="flex h-28 w-36 flex-col rounded-xl border border-border bg-surface-raised bg-clip-padding p-2.5 text-left hover:bg-surface-hover-edged"
-            >
-                <span className="flex h-6 min-w-6 items-center justify-center self-start rounded-md border border-border px-1.5 text-xs font-medium text-text-muted">
-                    {badge ?? <Icon icon={File} size={12} />}
-                </span>
-                <span className="mt-auto line-clamp-2 text-xs break-all text-text">{attachment.name}</span>
-                <span className="text-xs text-text-faint">{formatBytes(attachment.size)}</span>
-            </a>
-        </Tooltip>
+        // The link's own padding is part of it, so the menu's actions hang on a box around it that draws nothing.
+        <span ref={threadMenuActions([...menu, download])} className="contents">
+            <Tooltip label={attachment.name}>
+                <a
+                    ref={link}
+                    href={url ?? undefined}
+                    download={attachment.name}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-disabled={url === null}
+                    className="flex h-28 w-36 flex-col rounded-xl border border-border bg-surface-raised bg-clip-padding p-2.5 text-left hover:bg-surface-hover-edged"
+                >
+                    <span className="flex h-6 min-w-6 items-center justify-center self-start rounded-md border border-border px-1.5 text-xs font-medium text-text-muted">
+                        {badge ?? <Icon icon={File} size={12} />}
+                    </span>
+                    <span className="mt-auto line-clamp-2 text-xs break-all text-text">{attachment.name}</span>
+                    <span className="text-xs text-text-faint">{formatBytes(attachment.size)}</span>
+                </a>
+            </Tooltip>
+        </span>
     );
 }
 
 function AttachmentThumb({ chatId, attachment }: { chatId: string; attachment: ChatAttachment }) {
     const { id } = useChatScope();
     const source = useHostAttachmentUrl(id, chatId, attachment.id);
+    const menu = useAttachmentMenu(chatId, attachment);
 
-    return <ImageThumb source={source} alt={attachment.name} className="max-h-32 max-w-48 object-cover" />;
+    return <ImageThumb source={source} alt={attachment.name} className="max-h-32 max-w-48 object-cover" menu={menu} />;
 }
 
 export function UserRow({ chatId, item }: { chatId: string; item: ChatUserItem }) {
@@ -828,6 +881,7 @@ function OpenChatButton({ chatId, label }: { chatId: string; label: 'openFork' |
  * sub-agent came back with lives on its own row, which the header opens when the CLI named it.
  */
 export function AgentTurnRow({ label, wakeup = false, onOpen }: { label: string; wakeup?: boolean; onOpen?: () => void }) {
+    const { t } = useTranslation('agent-chat');
     const line = 'mb-0.5 flex h-7 w-full items-center gap-2 text-left text-xs text-text-muted';
 
     // A header with nowhere to go is text to read and copy; one that opens a row is a button.
@@ -845,7 +899,11 @@ export function AgentTurnRow({ label, wakeup = false, onOpen }: { label: string;
     }
 
     return (
-        <button className={clsx(line, 'hover:text-text')} onClick={onOpen}>
+        <button
+            ref={threadMenuActions([{ id: 'subagent.open', group: 'open', label: t('common.action.open'), icon: ArrowUpRight, run: onOpen }])}
+            className={clsx(line, 'hover:text-text')}
+            onClick={onOpen}
+        >
             {content}
         </button>
     );

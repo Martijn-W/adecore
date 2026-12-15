@@ -3,6 +3,7 @@ import { Code, Workflow } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHostCodeMode } from '../../host/host-hooks';
+import { threadMenuActions } from '../logic/thread-menu-actions';
 import { CodeStreamingContext } from './code-streaming';
 import { CodeBlock } from './CodeBlock';
 import {
@@ -175,27 +176,39 @@ export function MermaidBlock({ code }: { code: string }) {
     return (
         // One tree in every state, so the code block keeps the lines it has when the fence closes.
         <div ref={frame}>
-            <CodeBlock
-                code={code}
-                lang="mermaid"
-                actions={toggle}
-                view={
-                    showsDiagram ? (
-                        <ScrollArea axis="x" viewportClassName="p-3" aria-busy={image === null || undefined}>
-                            {image !== null && (
-                                <img
-                                    src={svgDataUrl(image.svg)}
-                                    width={image.width}
-                                    height={image.height}
-                                    alt={t('code.mermaid.diagram')}
-                                    className="m-0 max-w-none"
-                                    draggable={false}
-                                />
-                            )}
-                        </ScrollArea>
-                    ) : undefined
-                }
-            />
+            <div
+                ref={threadMenuActions([
+                    toggle !== undefined && {
+                        id: 'mermaid.source',
+                        group: 'view',
+                        label: source ? t('code.mermaid.showDiagram') : t('code.mermaid.showSource'),
+                        icon: source ? Workflow : Code,
+                        run: () => setSource((shown) => !shown)
+                    }
+                ])}
+            >
+                <CodeBlock
+                    code={code}
+                    lang="mermaid"
+                    actions={toggle}
+                    view={
+                        showsDiagram ? (
+                            <ScrollArea axis="x" viewportClassName="p-3" aria-busy={image === null || undefined}>
+                                {image !== null && (
+                                    <img
+                                        src={svgDataUrl(image.svg)}
+                                        width={image.width}
+                                        height={image.height}
+                                        alt={t('code.mermaid.diagram')}
+                                        className="m-0 max-w-none"
+                                        draggable={false}
+                                    />
+                                )}
+                            </ScrollArea>
+                        ) : undefined
+                    }
+                />
+            </div>
             {drawing.state === 'failed' && <p className="m-0 mt-1 text-xs text-text-faint">{t('code.mermaid.failed')}</p>}
         </div>
     );

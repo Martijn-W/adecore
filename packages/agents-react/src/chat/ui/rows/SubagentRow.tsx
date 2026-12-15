@@ -2,7 +2,7 @@ import { HOST_TASK_ORIGIN, taskIdOfRow, type ChatAssistantItem, type ChatSubagen
 import { Icon, ScrollArea, useNow } from '@adecore/ui';
 import { formatElapsedShort } from '@adecore/ui/format';
 import clsx from 'clsx';
-import { Bot, ChevronDown } from 'lucide-react';
+import { ArrowUpRight, Bot, ChevronDown } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatThreadItem } from '../../../chat-sink';
@@ -12,6 +12,7 @@ import type { SubagentBranch } from '../../../host/timeline-row';
 import { useChatScope } from '../../../scope';
 import { useCurrentItem } from '../../../state/chats';
 import { isImageGeneration } from '../../logic/generated-image';
+import { threadMenuActions } from '../../logic/thread-menu-actions';
 import { entryTimeOf, statusWordOf } from '../../subagent-list';
 import { useSubagentSupport } from '../../subagent-support';
 import { canOpenSubagent, crumbOf, type SubagentStep } from '../../subagent-view';
@@ -166,30 +167,38 @@ export function SubagentRow({
     const detail = item.description || item.summary || item.subagentType || '';
     // A row that carries no pointer on a host that already said no has nothing to open.
     const refused = useSubagentSupport((s) => s.unsupported[id] === true);
-    const press = onOpenConversation !== undefined && canOpenSubagent(item, refused) ? onOpenConversation : onToggle;
+    const opens = onOpenConversation !== undefined && canOpenSubagent(item, refused) ? onOpenConversation : null;
+    const press = opens ?? onToggle;
 
     return (
         <div data-find-item={item.id}>
-            {item.origin === HOST_TASK_ORIGIN ? (
-                <TaskRow chatId={chatId} item={item} task={task} open={expanded} onPress={press} />
-            ) : (
-                <ToggleLine
-                    icon={<Icon icon={Bot} size={12} />}
-                    label={t('rows.subagent.label')}
-                    detail={detail}
-                    open={expanded}
-                    onToggle={press}
-                    failed={item.status === 'failed'}
-                    live={running}
-                    trailing={
-                        <>
-                            {item.background && <span className="shrink-0 text-xs text-text-faint">{t('rows.subagent.background')}</span>}
-                            {running && item.lastTool && <span className="shrink-0 text-xs text-text-faint">{item.lastTool}</span>}
-                            <StatusPill item={item} task={task} />
-                        </>
-                    }
-                />
-            )}
+            {/* Only the line offers Open: the work under it is rows with a menu of their own. */}
+            <div
+                ref={threadMenuActions([
+                    opens !== null && { id: 'subagent.open', group: 'open', label: t('common.action.open'), icon: ArrowUpRight, run: opens }
+                ])}
+            >
+                {item.origin === HOST_TASK_ORIGIN ? (
+                    <TaskRow chatId={chatId} item={item} task={task} open={expanded} onPress={press} />
+                ) : (
+                    <ToggleLine
+                        icon={<Icon icon={Bot} size={12} />}
+                        label={t('rows.subagent.label')}
+                        detail={detail}
+                        open={expanded}
+                        onToggle={press}
+                        failed={item.status === 'failed'}
+                        live={running}
+                        trailing={
+                            <>
+                                {item.background && <span className="shrink-0 text-xs text-text-faint">{t('rows.subagent.background')}</span>}
+                                {running && item.lastTool && <span className="shrink-0 text-xs text-text-faint">{item.lastTool}</span>}
+                                <StatusPill item={item} task={task} />
+                            </>
+                        }
+                    />
+                )}
+            </div>
             {expanded && (
                 <div className="mb-1">
                     <SubagentWork chatId={chatId} item={item} work={work} />

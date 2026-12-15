@@ -1,9 +1,10 @@
 import { Icon, Tooltip } from '@adecore/ui';
 import clsx from 'clsx';
-import { CircleOff } from 'lucide-react';
-import { useContext, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { ArrowUpRight, CircleOff } from 'lucide-react';
+import { useContext, type HTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatHost } from '../../host/host';
+import { threadMenuActions, type ThreadMenuAction } from '../logic/thread-menu-actions';
 import { REFERENCE_GONE_TONE, REFERENCE_TONE, TOKEN_ICON, TOKEN_ICON_BOX, TOKEN_IN_MESSAGE } from './chips';
 import { referenceGlyph } from './reference-icons';
 import { ReferenceLookupContext } from './reference-lookup';
@@ -24,6 +25,7 @@ interface TokenChipProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children
     spelled?: string;
     tone: string;
     onOpen?: () => void;
+    ref?: Ref<HTMLSpanElement>;
 }
 
 /*
@@ -85,11 +87,20 @@ export function ReferenceChip({ id, lastName, goneHint }: { id: string; lastName
     const item = items.find((candidate) => candidate.id === id);
     const elsewhere = item === undefined ? (outside?.(id) ?? null) : null;
 
+    const opening = (run: () => void): ThreadMenuAction => ({
+        id: 'reference.open',
+        group: 'open',
+        label: t('common.action.open'),
+        icon: ArrowUpRight,
+        run
+    });
+
     if (elsewhere !== null) {
         const opens = elsewhere.open;
 
         return (
             <TokenChip
+                ref={threadMenuActions([opens !== null && opening(opens)])}
                 kind="gone"
                 icon={<Icon icon={elsewhere.icon} size={14} className={TOKEN_ICON} />}
                 label={lastName || t('references.gone')}
@@ -120,6 +131,7 @@ export function ReferenceChip({ id, lastName, goneHint }: { id: string; lastName
 
     return (
         <TokenChip
+            ref={threadMenuActions([open !== null && opening(() => open(item.id))])}
             kind="reference"
             value={item.id}
             sigil="#"

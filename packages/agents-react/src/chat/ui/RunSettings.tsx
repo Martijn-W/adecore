@@ -292,7 +292,7 @@ export function RunSettings({
 
         return (
             <Menu.Row key={row.slug} aria-label={row.name}>
-                <Menu.RadioItem value={modelValue(entry.kind, row.slug)} closeOnClick>
+                <Menu.RadioItem value={modelValue(entry.kind, row.slug)}>
                     <AgentIcon kind={entry.kind} size={14} className="shrink-0" />
                     <span className="min-w-0 break-words">{row.name}</span>
                     <ModelMarks model={row} />
@@ -567,7 +567,7 @@ function AccountRows({ choice, locked }: { choice: AccountChoice; locked(id: str
         const disabled = locked(entry.id);
 
         const row = (
-            <Menu.RadioItem key={entry.id} value={entry.id} disabled={disabled} closeOnClick className="items-start data-disabled:opacity-50">
+            <Menu.RadioItem key={entry.id} value={entry.id} disabled={disabled} className="items-start data-disabled:opacity-50">
                 <span className="flex min-w-0 grow flex-col">
                     <span className="flex min-w-0 items-center gap-2">
                         <AccountDot color={entry.account.color} />

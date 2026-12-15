@@ -299,7 +299,10 @@ export default {
             copyCode: 'Code kopiëren',
             copyMarkdown: 'Kopiëren als Markdown',
             forkFromHere: 'Vanaf hier forken',
-            openInPreview: 'Openen in preview'
+            openInPreview: 'Openen in preview',
+            openLink: 'Link openen',
+            copyLink: 'Link kopiëren',
+            download: 'Downloaden'
         }
     },
     group: {
@@ -687,6 +690,7 @@ export default {
             delete: 'Verwijderen',
             dismiss: 'Sluiten',
             edit: 'Bewerken',
+            open: 'Openen',
             remove: 'Verwijderen',
             selectAll: 'Alles selecteren',
             undo: 'Ongedaan maken'
