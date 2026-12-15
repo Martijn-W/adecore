@@ -69,10 +69,11 @@ const TEXT_FIELD = 'textarea, input, [contenteditable]:not([contenteditable="fal
 /* An input that takes no text has no editing menu to keep. */
 const NO_TEXT_INPUTS: ReadonlySet<string> = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
 
+// Read by shape, not instanceof, so a page without the DOM's globals (a test document) answers too.
 function isTextField(target: EventTarget | null): boolean {
-    const field = target instanceof Element ? target.closest(TEXT_FIELD) : null;
+    const field = target !== null && 'closest' in target ? (target as Element).closest(TEXT_FIELD) : null;
 
-    return field !== null && !(field instanceof HTMLInputElement && NO_TEXT_INPUTS.has(field.type));
+    return field !== null && !(field.tagName === 'INPUT' && NO_TEXT_INPUTS.has((field as HTMLInputElement).type));
 }
 
 export type ContextMenuTriggerProps = ComponentProps<typeof BaseContextMenu.Trigger> & {
