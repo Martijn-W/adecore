@@ -1,12 +1,14 @@
 import clsx from 'clsx';
-import { CircleAlert, CircleCheck, Trash, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, Copy, Trash, X } from 'lucide-react';
 import { useState, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { Button } from './Button.tsx';
+import { copyText } from './clipboard.ts';
 import { Icon } from './Icon.tsx';
 import { IconButton } from './IconButton.tsx';
 import { Kbd } from './Kbd.tsx';
+import { ContextMenuRoot, ContextMenuTrigger, MenuItem, MenuPopup } from './menu/parts.tsx';
 import { Spinner } from './Spinner.tsx';
 import { Surface } from './Surface.tsx';
 import { elapsedOf, type Toast, type ToastAction, type ToastDeadline, type ToastStoreHook } from './toast-store.ts';
@@ -96,9 +98,10 @@ function ToastCard<T extends Toast>({ toast, footer, onDismiss }: { toast: T; fo
     const actions = [...(toast.action === undefined ? [] : [toast.action]), ...(toast.actions ?? [])];
     // An offer that runs out shows how long it has left instead.
     const countdown = actions.length > 0 ? toast.deadline : undefined;
+    const words = toast.description === undefined || toast.description === '' ? toast.title : `${toast.title}\n${toast.description}`;
 
-    return (
-        <Surface className="group flex items-start gap-3 rounded-[10px] py-2.5 pr-2 pl-3">
+    const card = (
+        <>
             <span className={clsx(TITLE_LINE, 'w-4 justify-center')}>
                 {toast.kind === 'progress' ? (
                     <Spinner size={16} className={TONE.progress} />
@@ -139,7 +142,21 @@ function ToastCard<T extends Toast>({ toast, footer, onDismiss }: { toast: T; fo
                     onClick={onDismiss}
                 />
             )}
-        </Surface>
+        </>
+    );
+
+    return (
+        <ContextMenuRoot>
+            <ContextMenuTrigger render={<Surface className="group flex items-start gap-3 rounded-[10px] py-2.5 pr-2 pl-3" />}>{card}</ContextMenuTrigger>
+            <MenuPopup>
+                <MenuItem onClick={() => copyText(words)}>
+                    <Icon icon={Copy} size={14} /> {t('action.copy')}
+                </MenuItem>
+                <MenuItem onClick={onDismiss}>
+                    <Icon icon={X} size={14} /> {t('action.dismiss')}
+                </MenuItem>
+            </MenuPopup>
+        </ContextMenuRoot>
     );
 }
 

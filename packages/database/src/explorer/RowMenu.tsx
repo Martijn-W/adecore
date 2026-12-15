@@ -77,9 +77,9 @@ export function RowMenu({ row, connection, onRefresh, onDisconnect, onRequest }:
                 item('copy-name', Copy, t('explorer.copyName'), () => copyText(ref.table)),
                 item('copy-ddl', Copy, t('explorer.copyDdl'), () => void copyDdl(ref).catch(() => undefined))
             ],
+            writable && kind === 'table' ? [item('rename', Pencil, t('explorer.rename.action'), request('rename'))] : [],
             writable
                 ? [
-                      kind === 'table' ? item('rename', Pencil, t('explorer.rename.action'), request('rename')) : null,
                       kind === 'table' ? item('truncate', Eraser, t('explorer.truncate.action'), request('truncate'), true) : null,
                       item('drop', Trash2, t(kind === 'view' ? 'explorer.drop.view.action' : 'explorer.drop.table.action'), request('drop'), true)
                   ]

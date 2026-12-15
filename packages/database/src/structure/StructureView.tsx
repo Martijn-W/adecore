@@ -1,4 +1,4 @@
-import { Banner, Button, EmptyState, Icon, Pill, ScrollArea, Separator, Spinner, Tabs, copyText, messageOf } from '@adecore/ui';
+import { Banner, Button, EmptyState, Icon, Pill, ScrollArea, Separator, Spinner, Tabs, TextMenu, copyText, messageOf } from '@adecore/ui';
 import clsx from 'clsx';
 import { CircleAlert, Copy, KeyRound, Link2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
@@ -289,7 +289,7 @@ function Ddl({ ddl }: { ddl: string | null }) {
                 <Icon icon={Copy} size={12} />
                 {t('structure.copy')}
             </Button>
-            <ScrollArea axis="x" render={<pre />} viewportClassName={clsx(CODE_TEXT, 'p-3 pr-24 whitespace-pre text-text select-text')}>
+            <ScrollArea axis="x" render={<TextMenu />} viewportClassName={clsx(CODE_TEXT, 'p-3 pr-24 whitespace-pre text-text select-text')}>
                 {ddl}
             </ScrollArea>
         </div>

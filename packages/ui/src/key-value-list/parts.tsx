@@ -2,6 +2,7 @@ import { useRender } from '@base-ui/react/use-render';
 import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import { Icon } from '../Icon.tsx';
+import { TextMenu } from '../TextMenu.tsx';
 
 export type KeyValueListRootProps = useRender.ComponentProps<'dl'> & {
     /* A hairline between rows, for a long list such as the headers of a message. Without it the rows sit close, for a few facts in a card. */
@@ -65,11 +66,16 @@ export type KeyValueListValueProps = useRender.ComponentProps<'dd'> & {
 };
 
 /* Selectable, unlike the interface around it, so a long value can be copied. */
-export function KeyValueListValue({ mono = false, render, className, ref, ...props }: KeyValueListValueProps) {
+export function KeyValueListValue({ mono = false, render, className, ref, children, ...props }: KeyValueListValueProps) {
     return useRender({
         render,
         ref,
         defaultTagName: 'dd',
-        props: { ...props, className: clsx('min-w-0 break-words text-text select-text', mono && 'font-mono text-code', className) }
+        props: {
+            ...props,
+            className: clsx('min-w-0 break-words text-text select-text', mono && 'font-mono text-code', className),
+            // Without a box of its own, so the value lays out as it did straight in the `dd`.
+            children: <TextMenu className="contents">{children}</TextMenu>
+        }
     });
 }

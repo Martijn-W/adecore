@@ -1,4 +1,4 @@
-import { Button, Icon, ScrollArea, copyText } from '@adecore/ui';
+import { Button, Icon, ScrollArea, TextMenu, copyText } from '@adecore/ui';
 import clsx from 'clsx';
 import { Copy } from 'lucide-react';
 import type { Ref } from 'react';
@@ -36,7 +36,7 @@ export function SqlPreview({ plan, className, ref }: SqlPreviewProps) {
                     {t('designer.copy')}
                 </Button>
             </div>
-            <ScrollArea axis="both" className="max-h-48 min-h-12" viewportClassName="px-3 pb-3 select-text">
+            <ScrollArea axis="both" render={<TextMenu />} className="max-h-48 min-h-12" viewportClassName="px-3 pb-3 select-text">
                 {plan.problems.length > 0 ? (
                     <ul className="flex flex-col gap-1 text-xs text-status-error">
                         {plan.problems.map((problem, i) => (

@@ -1,4 +1,4 @@
-import { Button, ButtonGroup, Icon, IconButton, Menu, Separator } from '@adecore/ui';
+import { Button, ButtonGroup, Icon, IconButton, Kbd, KEY_SHORTCUTS, Menu, Separator } from '@adecore/ui';
 import { formatNumber } from '@adecore/ui/format';
 import clsx from 'clsx';
 import {
@@ -191,10 +191,6 @@ export function TableToolbar({
                             <Icon icon={Undo2} size={14} />
                             {t('table.revertRows')}
                         </Menu.Item>
-                        <Menu.Item disabled={readOnly || !hasSelection} onClick={onDeleteRows}>
-                            <Icon icon={Trash2} size={14} />
-                            {t('table.deleteRows')}
-                        </Menu.Item>
                         {transfer !== undefined && (
                             <>
                                 <Menu.Separator />
@@ -219,6 +215,12 @@ export function TableToolbar({
                                 )}
                             </>
                         )}
+                        <Menu.Separator />
+                        <Menu.Item className="text-status-error" disabled={readOnly || !hasSelection} onClick={onDeleteRows}>
+                            <Icon icon={Trash2} size={14} />
+                            {t('table.deleteRows')}
+                            <Kbd shortcut={KEY_SHORTCUTS.backspace} />
+                        </Menu.Item>
                     </Menu.Popup>
                 </Menu.Root>
             </ButtonGroup>

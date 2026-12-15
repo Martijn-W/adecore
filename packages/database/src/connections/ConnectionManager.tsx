@@ -1,4 +1,4 @@
-import { Banner, Button, CloseButton, EmptyState, Icon, Menu, messageOf, PromptDialog, ScrollArea, Spinner } from '@adecore/ui';
+import { Banner, Button, CloseButton, ContextMenu, EmptyState, Icon, Menu, messageOf, PromptDialog, ScrollArea, Spinner } from '@adecore/ui';
 import { DetailHeader, MasterItem } from '@adecore/ui/settings';
 import clsx from 'clsx';
 import { CircleAlert, CircleCheck, Container, Database, Plus, Trash2, Unplug } from 'lucide-react';
@@ -42,6 +42,9 @@ export function ConnectionManager({ value, onValueChange, selected, onSelectedCh
     const { t } = useTranslation('database');
     const [own, setOwn] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
+    // Kept after the dialog closes, so its words stay while it leaves.
+    const [doomed, setDoomed] = useState<Connection | null>(null);
+    const [testingId, setTestingId] = useState<string | null>(null);
     const [outcome, setOutcome] = useState<TestOutcome | null>(null);
     const client = useDatabaseClient();
     const pickedId = selected === undefined ? own : selected;
@@ -88,18 +91,58 @@ export function ConnectionManager({ value, onValueChange, selected, onSelectedCh
         select(rest[Math.min(index, rest.length - 1)]?.id ?? null);
     };
 
+    const askDelete = (connection: Connection): void => {
+        setDoomed(connection);
+        setDeleting(true);
+    };
+
+    const test = async (connection: Connection): Promise<void> => {
+        const config = connection.config;
+        setTestingId(connection.id);
+
+        try {
+            setOutcome({ connectionId: connection.id, config, info: await client.test(config) });
+        } catch (e) {
+            setOutcome({ connectionId: connection.id, config, error: messageOf(e, t('connections.test.failed')) });
+        } finally {
+            setTestingId((id) => (id === connection.id ? null : id));
+        }
+    };
+
+    const untestable = (connection: Connection): boolean => testingId === connection.id || !isValidConfig(connection.config);
+
     const list = (
         <div className="flex w-56 shrink-0 flex-col border-r border-border max-[640px]:max-h-60 max-[640px]:w-auto max-[640px]:border-r-0 max-[640px]:border-b">
             <ScrollArea render={<nav />} aria-label={t('connections.list')} className="grow" viewportClassName="flex flex-col gap-0.5 p-2">
                 {value.length === 0 && <p className="px-2 py-1.5 text-xs text-text-faint">{t('connections.empty')}</p>}
                 {value.map((connection) => (
-                    <MasterItem key={connection.id} selected={connection.id === current?.id} onSelect={() => select(connection.id)}>
-                        <EngineIcon engine={connection.config.engine} size={16} className="shrink-0 text-text-muted" />
-                        <span className="flex min-w-0 flex-col">
-                            <span className="truncate">{connection.name || t('connections.untitled')}</span>
-                            <span className="truncate text-xs text-text-faint">{targetOf(connection)}</span>
-                        </span>
-                    </MasterItem>
+                    <ContextMenu.Root key={connection.id}>
+                        <ContextMenu.Trigger className="contents">
+                            <MasterItem selected={connection.id === current?.id} onSelect={() => select(connection.id)}>
+                                <EngineIcon engine={connection.config.engine} size={16} className="shrink-0 text-text-muted" />
+                                <span className="flex min-w-0 flex-col">
+                                    <span className="truncate">{connection.name || t('connections.untitled')}</span>
+                                    <span className="truncate text-xs text-text-faint">{targetOf(connection)}</span>
+                                </span>
+                            </MasterItem>
+                        </ContextMenu.Trigger>
+                        <ContextMenu.Popup>
+                            <ContextMenu.Item
+                                disabled={untestable(connection)}
+                                onClick={() => {
+                                    // The answer shows in the detail, which holds the picked connection.
+                                    select(connection.id);
+                                    void test(connection);
+                                }}
+                            >
+                                <Icon icon={Unplug} size={14} /> {t('connections.test.action')}
+                            </ContextMenu.Item>
+                            <ContextMenu.Separator />
+                            <ContextMenu.Item className="text-status-error" onClick={() => askDelete(connection)}>
+                                <Icon icon={Trash2} size={14} /> {t('connections.delete.action')}
+                            </ContextMenu.Item>
+                        </ContextMenu.Popup>
+                    </ContextMenu.Root>
                 ))}
             </ScrollArea>
             <div className="flex shrink-0 flex-col gap-1 border-t border-border p-2">
@@ -155,7 +198,7 @@ export function ConnectionManager({ value, onValueChange, selected, onSelectedCh
                     title={current.name || t('connections.untitled')}
                     subtitle={targetOf(current)}
                     actions={
-                        <Button variant="danger-outline" onClick={() => setDeleting(true)}>
+                        <Button variant="danger-outline" onClick={() => askDelete(current)}>
                             <Icon icon={Trash2} size={14} />
                             {t('connections.delete.action')}
                         </Button>
@@ -165,19 +208,12 @@ export function ConnectionManager({ value, onValueChange, selected, onSelectedCh
                     <ConnectionForm value={current} onValueChange={change} onBrowse={onBrowse} />
                     {renderFields?.(current)}
                 </div>
-                <ConnectionTest key={current.id} connection={current} onOutcome={setOutcome} />
-                <PromptDialog
-                    open={deleting}
-                    danger
-                    onOpenChange={setDeleting}
-                    title={t('connections.delete.title')}
-                    description={t('connections.delete.description', { name: current.name || t('connections.untitled') })}
-                    confirmLabel={t('connections.delete.confirm')}
-                    onConfirm={async () => {
-                        await remove(current);
-                        setDeleting(false);
-                    }}
-                />
+                <div>
+                    <Button variant="secondary" disabled={untestable(current)} onClick={() => void test(current)}>
+                        {testingId === current.id ? <Spinner size={14} /> : <Icon icon={Unplug} size={14} />}
+                        {t('connections.test.action')}
+                    </Button>
+                </div>
             </>
         );
 
@@ -187,6 +223,20 @@ export function ConnectionManager({ value, onValueChange, selected, onSelectedCh
             <ScrollArea className="grow">
                 <div className="flex min-w-0 flex-col gap-6 px-5 py-4">{detail}</div>
             </ScrollArea>
+            {doomed !== null && (
+                <PromptDialog
+                    open={deleting}
+                    danger
+                    onOpenChange={setDeleting}
+                    title={t('connections.delete.title')}
+                    description={t('connections.delete.description', { name: doomed.name || t('connections.untitled') })}
+                    confirmLabel={t('connections.delete.confirm')}
+                    onConfirm={async () => {
+                        await remove(doomed);
+                        setDeleting(false);
+                    }}
+                />
+            )}
         </div>
     );
 }
@@ -232,33 +282,4 @@ function DockerMenuItems({ onPick }: { onPick(container: DockerContainer): void 
             </span>
         </Menu.Item>
     ));
-}
-
-/* The button that asks the server who it is. The manager shows the answer at the top of the detail. */
-function ConnectionTest({ connection, onOutcome }: { connection: Connection; onOutcome(outcome: TestOutcome): void }) {
-    const { t } = useTranslation('database');
-    const client = useDatabaseClient();
-    const [busy, setBusy] = useState(false);
-
-    const test = async (): Promise<void> => {
-        const config = connection.config;
-        setBusy(true);
-
-        try {
-            onOutcome({ connectionId: connection.id, config, info: await client.test(config) });
-        } catch (e) {
-            onOutcome({ connectionId: connection.id, config, error: messageOf(e, t('connections.test.failed')) });
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    return (
-        <div>
-            <Button variant="secondary" disabled={busy || !isValidConfig(connection.config)} onClick={() => void test()}>
-                {busy ? <Spinner size={14} /> : <Icon icon={Unplug} size={14} />}
-                {t('connections.test.action')}
-            </Button>
-        </div>
-    );
 }

@@ -450,7 +450,7 @@ describe('a key value list', () => {
         const markup = list(false);
         expect(markup).toMatch(/^<dl\b/);
         expect(markup).toContain('>Message-ID</dt>');
-        expect(markup).toMatch(/<dd\b[^>]*>abc@example.com<\/dd>/);
+        expect(markup).toMatch(/<dd\b[^>]*><div\b[^>]*>abc@example.com<\/div><\/dd>/);
         expect(classesIn(markup)).toContainEqual(expect.arrayContaining(['select-text', 'font-mono']));
     });
 
