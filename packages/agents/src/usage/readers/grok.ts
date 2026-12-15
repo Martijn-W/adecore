@@ -41,7 +41,8 @@ function recordOf(counts: Record<string, unknown>, model: string, base: Omit<Usa
         ...base,
         model,
         totals,
-        // A missing or zero cost is one Grok did not report, which the price table then estimates.
+        // Grok's own cost already holds whatever xAI charges for a long context. A missing or zero cost is one Grok did
+        // not report, and the turn stays unpriced, since the price table holds no xAI model to estimate it from.
         ...(ticks === 0 ? {} : { costUsd: ticks / TICKS_PER_USD }),
         dedupeKey: `grok\0${base.sessionId}\0${turn}\0${model}`
     };
