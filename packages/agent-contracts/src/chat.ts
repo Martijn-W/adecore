@@ -1514,7 +1514,9 @@ export const ChatListPayloadSchema = z.object({
 export type ChatListPayload = z.infer<typeof ChatListPayloadSchema>;
 
 export const ChatListResultSchema = z.object({
-    chats: lossyItems(z.array(ChatInfoSchema))
+    chats: lossyItems(z.array(ChatInfoSchema)),
+    // Set by a host that answers a repeated `chat.send` under its request id as the first, so a client may send it again after a drop.
+    sendsOnce: z.boolean().optional()
 });
 export type ChatListResult = z.infer<typeof ChatListResultSchema>;
 

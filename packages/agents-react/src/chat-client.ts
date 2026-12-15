@@ -16,6 +16,9 @@ import type { ChatSink } from './chat-sink';
 import { MountedRegistry, type MountedEntry } from './mounted-registry';
 import { errorCode, isConnectionError, type ChatRequestMap, type ChatTransport, type ChatTransportStatus } from './transport';
 
+/* How long a send whose link dropped waits for the link to come back before it fails as it would have. */
+const SEND_AGAIN_WITHIN_MS = 30_000;
+
 interface ChatOpenOptions {
     /* Which agent CLI answers; a chat that exists on the host keeps its own. */
     provider?: AgentKind;
@@ -75,6 +78,7 @@ export class ChatClient {
     private readonly skillLists = new Map<string, Promise<ChatSkill[]>>();
     private preferences: ChatPreferencesPayload | null = null;
     private checkpoints = new WeakMap<object, number>();
+    private sendsOnce = false;
 
     constructor(transport: ChatTransport, sink: ChatSink, providers: ProviderSink | null = null) {
         this.transport = transport;
@@ -234,9 +238,13 @@ export class ChatClient {
         }
     }
 
-    /* Current hosts return the stable turn id; older compatible ones only report whether the message queued. */
+    /*
+     * Current hosts return the stable turn id; older compatible ones only report whether the message queued.
+     * A link that drops before the answer may have taken the message or not, so a host that sends once gets
+     * it again under the same request id when the link is back, and answers as it did the first time.
+     */
     async send(chatId: string, text: string, extras: ChatSendExtras = {}): Promise<{ queued: boolean; turnId?: string }> {
-        return this.transport.request('chat.send', {
+        const payload = {
             chatId,
             text,
             delivery: extras.delivery,
@@ -245,8 +253,19 @@ export class ChatClient {
             chats: extras.chats,
             quoteSource: extras.quoteSource,
             attachments: extras.attachments,
-            references: extras.references
-        });
+            references: extras.references,
+            requestId: crypto.randomUUID()
+        };
+
+        try {
+            return await this.transport.request('chat.send', payload);
+        } catch (e) {
+            if (!this.sendsOnce || errorCode(e) !== 'disconnected' || !(await this.linkBack())) {
+                throw e;
+            }
+
+            return this.transport.request('chat.send', payload);
+        }
     }
 
     /* Marks a message; the list every client of the chat holds comes back as `chat.bookmarks`. */
@@ -332,7 +351,8 @@ export class ChatClient {
      */
     async loadStatuses(): Promise<void> {
         try {
-            const { chats } = await this.transport.request('chat.list', { omitCommands: true });
+            const { chats, sendsOnce } = await this.transport.request('chat.list', { omitCommands: true });
+            this.sendsOnce = sendsOnce === true;
 
             for (const info of chats) {
                 this.sink.status(info.chatId, info);
@@ -554,6 +574,27 @@ export class ChatClient {
         }
 
         void this.transport.request('chat.setPreferences', this.preferences).catch(() => undefined);
+    }
+
+    /* True once the link is open again, false when it stays down past `SEND_AGAIN_WITHIN_MS`, so a composer is not left waiting. */
+    private linkBack(): Promise<boolean> {
+        if (this.transport.status === 'open') {
+            return Promise.resolve(true);
+        }
+
+        return new Promise((resolve) => {
+            const done = (back: boolean): void => {
+                clearTimeout(timer);
+                stop();
+                resolve(back);
+            };
+            const timer = setTimeout(() => done(false), SEND_AGAIN_WITHIN_MS);
+            const stop = this.transport.subscribeStatus((status) => {
+                if (status === 'open') {
+                    done(true);
+                }
+            });
+        });
     }
 
     private onStatus(status: ChatTransportStatus): void {

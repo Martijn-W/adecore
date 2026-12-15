@@ -86,7 +86,7 @@ describe('the handlers of a host', () => {
     test('list the providers and wrap what a list answers', async () => {
         const { handlers } = chatsRig();
         expect(await handlers['provider.list']({}, 'client-1')).toEqual({ providers: [{ kind: 'claude' }] } as never);
-        expect(await handlers['chat.list']({}, 'client-1')).toEqual({ chats: 'list result' } as never);
+        expect(await handlers['chat.list']({}, 'client-1')).toEqual({ chats: 'list result', sendsOnce: true } as never);
     });
 
     test('list every chat whole, or without its commands when the client asks', async () => {
@@ -94,9 +94,10 @@ describe('the handlers of a host', () => {
         const chats = { list: () => [info] } as unknown as ChatCore;
         const handlers = chatHandlers(chats, {} as ProviderRegistry);
 
-        expect(await handlers['chat.list']({}, 'client-1')).toEqual({ chats: [info] } as never);
+        expect(await handlers['chat.list']({}, 'client-1')).toEqual({ chats: [info], sendsOnce: true } as never);
         expect(await handlers['chat.list']({ omitCommands: true }, 'client-1')).toEqual({
-            chats: [{ chatId: 'chat-1', status: 'idle', slashCommands: [], createdAt: 1 }]
+            chats: [{ chatId: 'chat-1', status: 'idle', slashCommands: [], createdAt: 1 }],
+            sendsOnce: true
         } as never);
     });
 

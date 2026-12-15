@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, jest, test } from 'bun:test';
 import type { AgentEventType, AgentRequestType, ChatBookmark, ChatEvent, ChatHistoryResult, ChatVisual, ProviderInfo } from '@adecore/agent-contracts';
 import type { Tolerant } from '@adecore/agent-contracts/tolerance';
 import { ChatClient } from './chat-client';
@@ -42,6 +42,10 @@ class FakeTransport implements ChatTransport {
     attachHold: Promise<void> | null = null;
     // As a host that predates `create` on `chat.attach`: it ignores it and refuses a chat nobody sent `chat.create` for.
     olderHost = false;
+    // Whether `chat.list` says the host answers a repeated `chat.send` as the first.
+    sendsOnce = false;
+    // How many sends the link drops before their answer comes.
+    dropSends = 0;
     // Chats `skills.list` no longer finds, as a chat closed while its request was on the wire.
     readonly skillsGone = new Set<string>();
     private readonly created = new Set<string>();
@@ -84,11 +88,18 @@ class FakeTransport implements ChatTransport {
             case 'chat.history':
                 return this.history instanceof ChatTransportError ? Promise.reject(this.history) : Promise.resolve(this.history as ChatRequestMap[T]['result']);
             case 'chat.send':
+                if (this.dropSends > 0) {
+                    this.dropSends--;
+                    this.setStatus('closed');
+
+                    return Promise.reject(new ChatTransportError('disconnected', 'The link closed before the answer'));
+                }
+
                 return Promise.resolve({ queued: false, turnId: 'turn-test' } as ChatRequestMap[T]['result']);
             case 'chat.removeVisual':
                 return Promise.resolve({ visuals: [] } as ChatRequestMap[T]['result']);
             case 'chat.list':
-                return Promise.resolve({ chats: this.chats } as ChatRequestMap[T]['result']);
+                return Promise.resolve({ chats: this.chats, ...(this.sendsOnce ? { sendsOnce: true } : {}) } as ChatRequestMap[T]['result']);
             case 'skills.list':
                 if (this.skillsGone.has(chatId)) {
                     return Promise.reject(new ChatTransportError('chat-not-found', `No chat ${chatId}`));
@@ -591,7 +602,7 @@ describe('ChatClient', () => {
         await client.open('a', {});
         await client.send('a', 'hello');
         await client.kill('a');
-        expect(transport.of('chat.send')[0]?.payload).toEqual({ chatId: 'a', text: 'hello' });
+        expect(transport.of('chat.send')[0]?.payload).toMatchObject({ chatId: 'a', text: 'hello' });
         expect(transport.of('chat.kill')).toHaveLength(1);
         expect(sink.forgotten).toEqual(['a']);
         expect(client.isMounted('a')).toBe(false);
@@ -601,7 +612,7 @@ describe('ChatClient', () => {
         const { transport, client } = setup();
         await client.open('a', {});
         await client.send('a', 'hello', { delivery: 'steer' });
-        expect(transport.of('chat.send')[0]?.payload).toEqual({ chatId: 'a', text: 'hello', delivery: 'steer' });
+        expect(transport.of('chat.send')[0]?.payload).toMatchObject({ chatId: 'a', text: 'hello', delivery: 'steer' });
     });
 
     test('a status event lands in the store for a chat this window never attached', async () => {
@@ -938,4 +949,74 @@ describe('ChatClient cached history', () => {
             }
         });
     }
+});
+
+describe('ChatClient sending after a dropped link', () => {
+    function client(sendsOnce: boolean) {
+        const transport = new FakeTransport();
+        transport.sendsOnce = sendsOnce;
+
+        return { transport, client: new ChatClient(transport, new FakeSink()) };
+    }
+
+    const requestIds = (transport: FakeTransport) => transport.of('chat.send').map((call) => (call.payload as { requestId?: string }).requestId);
+
+    test('sends again under the same request id once the link is back, to a host that sends once', async () => {
+        const { transport, client: chats } = client(true);
+        await flush();
+        transport.dropSends = 1;
+
+        const sent = chats.send('chat', 'hello');
+        await flush();
+        transport.setStatus('open');
+
+        expect(await sent).toEqual({ queued: false, turnId: 'turn-test' });
+        const ids = requestIds(transport);
+        expect(ids).toHaveLength(2);
+        expect(ids[0]).toBeString();
+        expect(ids[1]).toBe(ids[0]);
+    });
+
+    test('fails as before on a host that would take the message twice', async () => {
+        const { transport, client: chats } = client(false);
+        await flush();
+        transport.dropSends = 1;
+
+        expect(chats.send('chat', 'hello')).rejects.toMatchObject({ code: 'disconnected' });
+        await flush();
+        expect(transport.of('chat.send')).toHaveLength(1);
+    });
+
+    test('gives a send up when the link stays down', async () => {
+        jest.useFakeTimers();
+
+        // Lets the promises run on without a timer, which the fake clock holds.
+        const settle = async (): Promise<void> => {
+            for (let i = 0; i < 20; i++) {
+                await Promise.resolve();
+            }
+        };
+
+        try {
+            const { transport, client: chats } = client(true);
+            await settle();
+            transport.dropSends = 1;
+
+            const sent = chats.send('chat', 'hello');
+            const failure = sent.then(
+                () => null,
+                (error: unknown) => error
+            );
+            await settle();
+            jest.advanceTimersByTime(29_999);
+            await settle();
+            expect(transport.of('chat.send')).toHaveLength(1);
+            jest.advanceTimersByTime(1);
+
+            expect(await failure).toMatchObject({ code: 'disconnected' });
+            expect(transport.of('chat.send')).toHaveLength(1);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 });

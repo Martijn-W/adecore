@@ -158,7 +158,7 @@ export function chatHandlers(chats: ChatCore, providers: ProviderRegistry): { [T
 
             return {};
         },
-        'chat.list': (payload) => ({ chats: payload.omitCommands ? chats.list().map(withoutCommands) : chats.list() })
+        'chat.list': (payload) => ({ chats: payload.omitCommands ? chats.list().map(withoutCommands) : chats.list(), sendsOnce: true })
     };
 }
 
