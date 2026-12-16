@@ -4,13 +4,17 @@
  * hooks are called through these wrappers only. `ChatHostProvider` pins its host, so they never change.
  */
 import type { ProviderPlatform } from '@adecore/agent-contracts';
+import { useThemeScope } from '@adecore/ui';
 import type { ReactNode } from 'react';
 import type { AccountRule } from './host';
 import { useChatHost, type ChatHost, type CommandLook, type ComposerStatusItem, type HostSkill, type HostTaskRow, type UnknownItemWords } from './host';
 import { referablesOfChats, type Referables } from './references';
 
+/* The nearest `ThemeScope` wins over the host, so code in a subtree drawn in the other side draws in that side too. */
 export function useHostCodeMode(): 'light' | 'dark' {
-    return useChatHost().code.useMode();
+    const hostMode = useChatHost().code.useMode();
+
+    return useThemeScope() ?? hostMode;
 }
 
 export function useHostCodeThemes(): { light: string; dark: string } {

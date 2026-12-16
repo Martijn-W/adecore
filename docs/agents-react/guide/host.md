@@ -190,6 +190,10 @@ The frame reads a page's bytes through `attachments.read`; a stored page is an a
 
 The diff views and a few heavy parts load on first use through `lazyNamed` of `@adecore/ui`, so they register with its `prefetcher` and report a failed open to its `onLazyOpenError`. The app wires those two once, for its own surfaces and the chat's alike. [Lazy loading](/ui/utilities/lazy-loading) covers both.
 
+## Code in another side
+
+`code.useMode()` gives the side the chat's code draws in, usually the app's theme. Inside a [`ThemeScope`](/ui/layout/theme-scope) of `@adecore/ui`, the nearest scope wins: code blocks, diffs, diagrams and maps there draw in the scope's side, so a chat or a reply drawn dark for an export matches its ground while the app stays light. The host needs nothing for it.
+
 ## Diff syntax worker
 
 `code.syntaxWorker` returns a new worker for the diff syntax runtime. Its entry calls `serveDiffSyntax(self)` from `@adecore/editor/shiki-worker`. When the worker fails, pending and later requests run on the main thread. Without the factory, highlighting runs on the main thread with yields between blocks.

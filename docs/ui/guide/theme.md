@@ -10,6 +10,8 @@
 </article>
 ```
 
+The attribute reaches only the CSS. [`ThemeScope`](/ui/layout/theme-scope) writes it and tells the side through context as well, so what draws in script, such as highlighted code or a diagram, follows the scope too.
+
 The theme maps the tokens onto Tailwind utilities (`bg-surface`, `text-text-muted`, `border-border`, `shadow-float`) and clears Tailwind's default palette with `--color-*: initial`. Components and your app can reach only these colors until you add your own.
 
 ## Ground and surfaces

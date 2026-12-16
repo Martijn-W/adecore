@@ -616,6 +616,7 @@ export interface ChatHost {
     /* An image a reply's markdown names by a path on the host's machine, absolute or under the chat's cwd; left out, the `<img>` stays as written. */
     MarkdownImage?: ComponentType<{ path: string; alt: string }>;
     code: {
+        /* The side code draws in, usually the app's theme; the nearest `ThemeScope` of `@adecore/ui` wins over it. */
         useMode(): 'light' | 'dark';
         /* The Shiki theme ids code is drawn in, one per mode. */
         useThemes(): { light: string; dark: string };

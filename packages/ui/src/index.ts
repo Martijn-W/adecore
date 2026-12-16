@@ -111,6 +111,8 @@ export { Stepper, type StepperProps } from './Stepper.tsx';
 export { Surface, type SurfaceProps } from './Surface.tsx';
 export { Switch, type SwitchProps } from './Switch.tsx';
 export { TextMenu, type TextMenuProps } from './TextMenu.tsx';
+export { ThemeScope, type ThemeScopeProps } from './ThemeScope.tsx';
+export { useThemeScope, type ThemeSide } from './theme-scope.ts';
 export { Tile, type TileProps } from './Tile.tsx';
 export { Toasts, type ToastsProps } from './Toasts.tsx';
 export { TokenInput, type TokenInputProps, type TokenInputToken } from './TokenInput.tsx';
