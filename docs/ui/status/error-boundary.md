@@ -26,5 +26,6 @@ Give every panel that draws data of its own a boundary. Give the outermost one `
 | `compact` | `boolean` | `false` | For a small panel: no icon and less space. |
 | `reload` | `boolean` | `false` | |
 | `className` | `string` | `'absolute inset-0'` | The box of the message; by default it covers the positioned parent. |
+| `fallbackData` | ``Record<`data-${string}`, string>`` | | Data attributes on the message, so a page that reads the DOM, such as one that waits before it prints, tells a subtree that failed from one that drew. |
 
 `ErrorBoundaryProps` and `ResetKeys` are exported types.

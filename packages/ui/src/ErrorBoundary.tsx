@@ -25,6 +25,9 @@ export interface ErrorBoundaryProps {
     /* By default the message covers the positioned parent. */
     className?: string;
 
+    /* Data attributes on the message, so a page that reads the DOM tells a subtree that failed from one that drew. */
+    fallbackData?: Readonly<Record<`data-${string}`, string>>;
+
     children: ReactNode;
 }
 
@@ -43,15 +46,21 @@ interface FallbackProps {
     compact: boolean;
     reload: boolean;
     className: string;
+    data: Readonly<Record<`data-${string}`, string>> | undefined;
     onRetry(): void;
 }
 
 /* A function component, so the words come from the i18next instance the app renders with. */
-function ErrorFallback({ label, error, componentStack, compact, reload, className, onRetry }: FallbackProps) {
+function ErrorFallback({ label, error, componentStack, compact, reload, className, data, onRetry }: FallbackProps) {
     const { t } = useTranslation('ui');
 
     return (
-        <ScrollArea role="alert" className={clsx('bg-surface', className)} viewportClassName={clsx('grid place-items-center', compact ? 'p-3' : 'p-6')}>
+        <ScrollArea
+            {...data}
+            role="alert"
+            className={clsx('bg-surface', className)}
+            viewportClassName={clsx('grid place-items-center', compact ? 'p-3' : 'p-6')}
+        >
             <div className={clsx('flex max-w-[360px] flex-col items-center text-center', compact ? 'gap-1' : 'gap-2')}>
                 {!compact && <Icon icon={TriangleAlert} size={20} className="text-status-error" />}
                 <p className="text-sm font-medium text-text">{label}</p>
@@ -103,7 +112,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             return this.props.children;
         }
 
-        const { label, compact = false, reload = false, className = 'absolute inset-0' } = this.props;
+        const { label, compact = false, reload = false, className = 'absolute inset-0', fallbackData } = this.props;
 
         return (
             <ErrorFallback
@@ -113,6 +122,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 compact={compact}
                 reload={reload}
                 className={className}
+                data={fallbackData}
                 onRetry={() => this.reset()}
             />
         );

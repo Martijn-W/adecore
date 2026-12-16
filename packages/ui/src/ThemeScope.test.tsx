@@ -34,6 +34,21 @@ describe('a theme scope', () => {
         expect(markup).toBe('<span>window</span><div data-theme="light"><span>light</span><div data-theme="dark"><span>dark</span></div></div>');
     });
 
+    test('writes its side over a data-theme of the element it is handed, in either form', () => {
+        const markup = renderToStaticMarkup(
+            <>
+                <ThemeScope theme="light" render={<section data-theme="dark" />}>
+                    <Side />
+                </ThemeScope>
+                <ThemeScope theme="light" render={(props) => <section {...props} data-theme="dark" />}>
+                    <Side />
+                </ThemeScope>
+            </>
+        );
+
+        expect(markup).toBe('<section data-theme="light"><span>light</span></section>'.repeat(2));
+    });
+
     test('draws as the element it is handed', () => {
         const markup = renderToStaticMarkup(
             <ThemeScope theme="light" render={<article />}>

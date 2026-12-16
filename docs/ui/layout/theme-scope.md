@@ -24,7 +24,7 @@ The element brings no ground of its own. Give it `bg-surface text-text` or the g
 | --- | --- | --- | --- |
 | `theme` | `'light' \| 'dark'` | | Required. The side everything inside draws in. |
 
-`ThemeScope` takes the props of a `<div>`, plus `render`. A `data-theme` you pass yourself loses to `theme`. `ThemeScopeProps` and `ThemeSide` are exported types.
+`ThemeScope` takes the props of a `<div>`, plus `render`. A `data-theme` you pass yourself, as a prop or on the `render` element, loses to `theme`, so the CSS and the context always tell the same side. `ThemeScopeProps` and `ThemeSide` are exported types.
 
 ## Reading the side
 
@@ -38,4 +38,12 @@ Scopes nest, and the nearest one wins, to three deep from `<html>` for the CSS.
 
 ## Popups
 
-Every popup, menu, tooltip and dialog portals to `<body>` (see [Floating layers](/ui/utilities/floating-layers)), so one opened from inside a scope draws in the window's theme, while the context still tells the scope's side to what it holds. Wrap the popup's content in a scope of its own when it has to match.
+Every popup, menu, tooltip and dialog portals to `<body>` (see [Floating layers](/ui/utilities/floating-layers)), so one opened from inside a scope draws in the window's theme, while the context still tells the scope's side to what it holds. When a popup has to match, make its popup element the scope through `render`, so its ground, border and shadow follow too, not only what it holds:
+
+```tsx
+<Menu.Popup render={<ThemeScope theme="dark" />}>
+    <Menu.Item>Copy</Menu.Item>
+</Menu.Popup>
+```
+
+A scope inside the popup, around its content, leaves the surface of the popup in the window's theme.

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { errorMessageOf, errorReport } from './error-boundary.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 
@@ -25,6 +26,13 @@ describe('ErrorBoundary state', () => {
         instance.state = { error: new Error('boom'), failed: true, componentStack: null };
         instance.reset();
         expect(instance.state.failed).toBe(false);
+    });
+
+    test('a failed boundary writes the data attributes it was handed on its message, and none while it draws its children', () => {
+        const instance = new ErrorBoundary({ label: 'x', fallbackData: { 'data-state': 'failed' }, children: null });
+        expect(renderToStaticMarkup(instance.render())).not.toContain('data-state');
+        instance.state = { error: new Error('boom'), failed: true, componentStack: null };
+        expect(renderToStaticMarkup(instance.render())).toContain('data-state="failed" role="alert"');
     });
 
     test('resets only a failed boundary whose keys changed', () => {

@@ -1,4 +1,5 @@
 import { useRender } from '@base-ui/react/use-render';
+import { cloneElement, type ReactElement } from 'react';
 import { ThemeScopeContext, type ThemeSide } from './theme-scope.ts';
 
 export type ThemeScopeProps = useRender.ComponentProps<'div'> & {
@@ -11,12 +12,8 @@ export type ThemeScopeProps = useRender.ComponentProps<'div'> & {
  * the context tells what draws in script, such as highlighted code or a diagram, which side it stands in.
  */
 export function ThemeScope({ theme, render, ref, ...props }: ThemeScopeProps) {
-    const element = useRender({
-        render,
-        ref,
-        defaultTagName: 'div',
-        props: { ...props, 'data-theme': theme }
-    });
+    const element = useRender({ render, ref, defaultTagName: 'div', props }) as ReactElement<Record<string, unknown>>;
 
-    return <ThemeScopeContext value={theme}>{element}</ThemeScopeContext>;
+    // Set after the merge, since the props of a `render` element win over these: the CSS and the context must tell the same side.
+    return <ThemeScopeContext value={theme}>{cloneElement(element, { 'data-theme': theme })}</ThemeScopeContext>;
 }
