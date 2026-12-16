@@ -429,6 +429,41 @@ test('a diagram that failed is pending and busy again once its source changes, w
     act(() => root.render(block(DIAGRAM)));
     expect(diagramState()).toEqual({ state: 'pending', busy: true });
     expect(page.host.textContent).not.toContain('Could not show diagram.');
+    // The source stays in place of an empty frame until the new attempt is done.
+    expect(page.host.querySelector('img')).toBeNull();
+    expect(page.host.querySelector('[data-axis="x"]')).toBeNull();
+    expect(page.host.textContent).toContain('A-->B');
+    await settle();
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a diagram that crashed and gets a new source is pending and busy without the message, then ready', async () => {
+    const quiet = spyOn(console, 'error').mockImplementation(() => {});
+    const computed = globalThis.getComputedStyle;
+
+    globalThis.getComputedStyle = () => {
+        throw new Error('no style');
+    };
+
+    const diagram = (source: string) => (
+        <ChatHostProvider host={host}>
+            <MermaidDiagram code={source} />
+        </ChatHostProvider>
+    );
+
+    try {
+        await act(async () => root.render(diagram(DIAGRAM)));
+        await settle();
+        expect(diagramState()).toEqual({ state: 'failed', busy: false });
+    } finally {
+        globalThis.getComputedStyle = computed;
+        quiet.mockRestore();
+    }
+
+    act(() => root.render(diagram('graph TD\n  C-->D')));
+    expect(page.host.querySelectorAll('[data-diagram-state]')).toHaveLength(1);
+    expect(diagramState()).toEqual({ state: 'pending', busy: true });
+    expect(page.host.querySelector('[role="alert"]')).toBeNull();
     await settle();
     expect(diagramState()).toEqual({ state: 'ready', busy: false });
 });

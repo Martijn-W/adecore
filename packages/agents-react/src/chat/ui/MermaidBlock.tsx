@@ -179,11 +179,11 @@ export function MermaidBlock({ code }: { code: string }) {
 
     const image = drawing.state === 'drawn' && look !== null ? { ...drawing.image, svg: themedSvg(drawing.image.svg, look.colors) } : null;
     const state = diagramState(drawing, streaming || look === null ? null : layoutKey(code, look.font));
-    // A failure of a source the block moved on from is no longer shown: the new one is on its way.
-    const showsDiagram = !streaming && !source && state !== 'failed';
+    // The source stays while the last attempt failed, so a block does not jump to an empty frame; only the note belongs to the current source.
+    const showsDiagram = !streaming && !source && drawing.state !== 'failed';
 
     const toggle =
-        streaming || state === 'failed' ? undefined : (
+        streaming || drawing.state === 'failed' ? undefined : (
             <IconButton
                 icon={source ? Workflow : Code}
                 size="sm"

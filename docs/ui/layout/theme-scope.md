@@ -46,4 +46,4 @@ Every popup, menu, tooltip and dialog portals to `<body>` (see [Floating layers]
 </Menu.Popup>
 ```
 
-A scope inside the popup, around its content, leaves the surface of the popup in the window's theme.
+`Menu.Popup`, `ContextMenu.Popup`, `Popover.Popup`, `PreviewCard.Popup` and `Dialog.Popup` take `render`. A [`Tooltip`](/ui/overlays/tooltip) has no popup element to hand one, so a tooltip always draws in the window's theme. A scope inside the popup, around its content, leaves the surface of the popup in the window's theme.
