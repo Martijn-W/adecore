@@ -4,6 +4,7 @@ import { renderAsync } from 'pele/lazy';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { ChatHostProvider, type ChatHost } from '../../host/host';
+import { CodeStreamingContext } from './code-streaming';
 import type { Highlighter } from './highlighter';
 import { forgetDiagramLayouts } from './mermaid';
 import { MermaidBlock } from './MermaidBlock';
@@ -349,4 +350,108 @@ test('a diagram that is drawn again by what stands around it does no work of its
 
     // Writing the image again is the costly part of a render, so none is the bound a reply that streams on under a diagram needs.
     expect(encoded).toBe(0);
+});
+
+/* What a page that waits on the diagram reads, and whether the frame says it is busy. */
+function diagramState(): { state: string | null; busy: boolean } {
+    const frame = page.host.querySelector('[data-diagram-state]');
+
+    return { state: frame?.getAttribute('data-diagram-state') ?? null, busy: page.host.querySelector('[aria-busy="true"]') !== null };
+}
+
+function block(source: string) {
+    return (
+        <ChatHostProvider host={host}>
+            <MermaidBlock code={source} />
+        </ChatHostProvider>
+    );
+}
+
+test('a diagram is pending until it is laid out, then ready', async () => {
+    // Not awaited: the layout is still on its way.
+    act(() => root.render(block(DIAGRAM)));
+    expect(diagramState()).toEqual({ state: 'pending', busy: true });
+    await settle();
+    expect(drawnImage()).not.toBeNull();
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a diagram laid out before is ready on the first paint', async () => {
+    await drawDiagram();
+    await act(async () => root.render(null));
+    act(() => root.render(block(DIAGRAM)));
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a diagram whose source changed is pending while the older drawing stays, then ready with the new one', async () => {
+    await drawDiagram();
+    const before = drawnImage();
+    act(() => root.render(block('graph TD\n  C-->D')));
+    expect(drawnImage()).toBe(before);
+    expect(diagramState()).toEqual({ state: 'pending', busy: true });
+    await settle();
+    expect(drawnImage()).not.toBe(before);
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a diagram is pending again when the font where it stands changes, until it is laid out in that font', async () => {
+    await drawDiagram();
+    page.document.documentElement.setAttribute('data-text-size', '20');
+    page.document.documentElement.style.setProperty('--palette-revision', '6');
+
+    // The observer hears the root, then only the frame that reads the new font runs, not the layout it starts.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(frames.size).toBe(1);
+
+    act(() => {
+        const due = [...frames.values()];
+        frames.clear();
+
+        for (const callback of due) {
+            callback(0);
+        }
+    });
+
+    expect(diagramState().state).toBe('pending');
+    await settle();
+    expect(drawnImage()).toContain('font:20px sans-serif');
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a text Pele cannot draw fails, and the frame is not busy', async () => {
+    await drawDiagram('graph TD\n  A-->');
+    expect(diagramState()).toEqual({ state: 'failed', busy: false });
+});
+
+test('a diagram that failed is pending again once its source changes, until the new one is drawn', async () => {
+    await drawDiagram('graph TD\n  A-->');
+    act(() => root.render(block(DIAGRAM)));
+    expect(diagramState().state).toBe('pending');
+    await settle();
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a fence that is still being written is pending', async () => {
+    await act(async () =>
+        root.render(
+            <ChatHostProvider host={host}>
+                <CodeStreamingContext value>
+                    <MermaidBlock code={DIAGRAM} />
+                </CodeStreamingContext>
+            </ChatHostProvider>
+        )
+    );
+
+    await settle();
+    expect(diagramState().state).toBe('pending');
+});
+
+test('a diagram that leaves before its layout is done writes nothing, and its layout is ready for the next one', async () => {
+    act(() => root.render(block(DIAGRAM)));
+    await act(async () => root.render(null));
+    await settle();
+    expect(page.host.innerHTML).toBe('');
+    act(() => root.render(block(DIAGRAM)));
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
 });

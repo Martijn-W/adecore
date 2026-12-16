@@ -41,7 +41,17 @@ The controls show on hover or focus, and always without hover. The optional `act
 
 [Pele](https://pele.run) (MIT) draws a ```` ```mermaid ```` fence as a diagram, and reads Mermaid 12.1 syntax. Pele loads lazily with the first closed fence. An open fence shows its source; text Pele cannot draw stays source with a note.
 
-A button beside Copy switches between diagram and source; Copy copies the source either way. The diagram uses the theme's tokens and follows theme changes.
+A button beside Copy switches between diagram and source; Copy copies the source either way. The diagram uses the theme's tokens and follows theme changes, also those of the nearest [`ThemeScope`](/ui/layout/theme-scope).
+
+The block's outer element says how far the diagram is in `data-diagram-state`, for a page that waits on it before it prints or captures a reply:
+
+| Value | When |
+| --- | --- |
+| `pending` | The fence is still open, or the source and font the block shows now are not laid out yet. An older drawing may stay on screen meanwhile, and the frame is `aria-busy`. |
+| `ready` | The current source is drawn in the current font. A diagram laid out before is ready on its first paint. |
+| `failed` | Pele cannot draw the current source, which shows as source with a note. |
+
+The state follows the source and the font only; it sets no timer of its own. A page that waits for `ready` or `failed` on every `[data-diagram-state]` knows each diagram is done.
 
 The drawing is an SVG `data:` image without links, images or scripts. A Content Security Policy needs `data:` in `img-src`, and no `'unsafe-eval'`.
 

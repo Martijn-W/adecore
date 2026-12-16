@@ -10,6 +10,7 @@ import {
     DIAGRAM_TOKENS,
     GROUND_TOKEN,
     knownLayout,
+    layoutKey,
     rememberLayout,
     renderOptions,
     svgDataUrl,
@@ -19,7 +20,22 @@ import {
 } from './mermaid';
 import { watchTheme } from './theme-watch';
 
-type Drawing = { state: 'drawing' } | { state: 'drawn'; image: DiagramLayout } | { state: 'failed' };
+/* `key` is the source and font a drawing or a failure is of, which the block may have moved on from. */
+type Drawing = { state: 'drawing' } | { state: 'drawn'; key: string; image: DiagramLayout } | { state: 'failed'; key: string };
+
+/*
+ * What a page that waits on the diagram reads from `data-diagram-state`: `pending` until the source and font it
+ * shows now are laid out, also while an older drawing stays on screen, then `ready` or `failed`.
+ */
+type DiagramState = 'pending' | 'ready' | 'failed';
+
+function diagramState(drawing: Drawing, key: string | null): DiagramState {
+    if (key === null || drawing.state === 'drawing' || drawing.key !== key) {
+        return 'pending';
+    }
+
+    return drawing.state === 'drawn' ? 'ready' : 'failed';
+}
 
 let probeCanvas: HTMLCanvasElement | null = null;
 
@@ -132,11 +148,12 @@ export function MermaidBlock({ code }: { code: string }) {
         }
 
         const font: DiagramFont = { family: fontFamily, mono: fontMono, size: fontSize };
+        const key = layoutKey(code, font);
         const known = knownLayout(code, font);
 
         if (known !== undefined) {
             // oxlint-disable-next-line react/set-state-in-effect
-            setDrawing({ state: 'drawn', image: known });
+            setDrawing({ state: 'drawn', key, image: known });
 
             return;
         }
@@ -149,10 +166,10 @@ export function MermaidBlock({ code }: { code: string }) {
                 rememberLayout(code, font, image);
 
                 if (!cancelled) {
-                    setDrawing({ state: 'drawn', image });
+                    setDrawing({ state: 'drawn', key, image });
                 }
             },
-            () => !cancelled && setDrawing({ state: 'failed' })
+            () => !cancelled && setDrawing({ state: 'failed', key })
         );
 
         return () => {
@@ -162,6 +179,7 @@ export function MermaidBlock({ code }: { code: string }) {
 
     const image = drawing.state === 'drawn' && look !== null ? { ...drawing.image, svg: themedSvg(drawing.image.svg, look.colors) } : null;
     const showsDiagram = !streaming && !source && drawing.state !== 'failed';
+    const state = diagramState(drawing, streaming || look === null ? null : layoutKey(code, look.font));
 
     const toggle =
         streaming || drawing.state === 'failed' ? undefined : (
@@ -175,7 +193,7 @@ export function MermaidBlock({ code }: { code: string }) {
 
     return (
         // One tree in every state, so the code block keeps the lines it has when the fence closes.
-        <div ref={frame}>
+        <div ref={frame} data-diagram-state={state}>
             <div
                 ref={threadMenuActions([
                     toggle !== undefined && {
@@ -193,7 +211,7 @@ export function MermaidBlock({ code }: { code: string }) {
                     actions={toggle}
                     view={
                         showsDiagram ? (
-                            <ScrollArea axis="x" viewportClassName="p-3" aria-busy={image === null || undefined}>
+                            <ScrollArea axis="x" viewportClassName="p-3" aria-busy={state === 'pending' || undefined}>
                                 {image !== null && (
                                     <img
                                         src={svgDataUrl(image.svg)}
