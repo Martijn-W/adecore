@@ -1,8 +1,7 @@
-import { ErrorBoundary, FileIcon, Icon, ScrollArea } from '@adecore/ui';
+import { FileIcon, Icon, ScrollArea } from '@adecore/ui';
 import clsx from 'clsx';
 import { Zap } from 'lucide-react';
 import { createContext, memo, useContext, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import type { Components, ExtraProps, Options } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
@@ -16,7 +15,7 @@ import { DisplayImage } from './DisplayImage';
 import { useFileLinkCwd, useFileLinkScopeId, useFileLinkTarget, useOpenFileLink } from './file-links';
 import { createMarkdownBlockSplitter } from './markdown-blocks';
 import { parseMarkdown } from './markdown-cache';
-import { MermaidBlock } from './MermaidBlock';
+import { MermaidDiagram } from './MermaidBlock';
 import { NamedChip } from './NamedChip';
 import { ReferenceLookupContext } from './reference-lookup';
 import { ReferenceChip, TokenChip } from './ReferenceChip';
@@ -238,16 +237,6 @@ function PlainImage({ src, alt }: { src?: string; alt?: string }) {
     return <DisplayImage src={src} alt={alt} />;
 }
 
-function Diagram({ code }: { code: string }) {
-    const { t } = useTranslation('agent-chat');
-
-    return (
-        <ErrorBoundary label={t('code.mermaid.crashed')} resetKeys={[code]} compact className="rounded-lg border border-border">
-            <MermaidBlock code={code} />
-        </ErrorBoundary>
-    );
-}
-
 function MarkdownCode({ className, children, plain = false }: { className?: string; children?: ReactNode; plain?: boolean }) {
     const block = useContext(BlockCodeContext);
     const { renderCodeFence } = useChatHost();
@@ -257,7 +246,7 @@ function MarkdownCode({ className, children, plain = false }: { className?: stri
         const lang = languageOf(className);
         const code = text.replace(/\n$/, '');
 
-        return renderCodeFence?.(lang, code) ?? (lang === 'mermaid' ? <Diagram code={code} /> : <CodeBlock code={code} lang={lang} />);
+        return renderCodeFence?.(lang, code) ?? (lang === 'mermaid' ? <MermaidDiagram code={code} /> : <CodeBlock code={code} lang={lang} />);
     }
 
     return plain ? <PlainCode text={text} /> : <InlineCode text={text} />;
@@ -345,7 +334,7 @@ function ReplyCode({ className, children, node }: { className?: string; children
         }
 
         if (lang === 'mermaid') {
-            return <Diagram code={body} />;
+            return <MermaidDiagram code={body} />;
         }
 
         return <CodeBlock code={body} lang={lang} actions={shellCodeBlockActions(reply, shell, renderShellCodeBlock)} />;
@@ -496,7 +485,7 @@ const ReplyFence = memo(function ReplyFence({ info, body, source, open }: { info
     return (
         <CodeStreamingContext.Provider value={open}>
             {lang === 'mermaid' ? (
-                <Diagram code={body} />
+                <MermaidDiagram code={body} />
             ) : (
                 <CodeBlock code={body} lang={lang} actions={shellCodeBlockActions(reply, shell, renderShellCodeBlock)} />
             )}

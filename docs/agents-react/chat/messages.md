@@ -47,9 +47,9 @@ The block's outer element says how far the diagram is in `data-diagram-state`, f
 
 | Value | When |
 | --- | --- |
-| `pending` | The fence is still open, or the source and font the block shows now are not laid out yet. An older drawing may stay on screen meanwhile, and the frame is `aria-busy`. |
+| `pending` | The fence is still open, or the source and font the block shows now are not laid out yet. An older drawing may stay on screen meanwhile; a note that an older source could not be drawn does not. The block is `aria-busy`, also while it shows its source. |
 | `ready` | The current source is drawn in the current font. A diagram laid out before is ready on its first paint. |
-| `failed` | Pele cannot draw the current source, which shows as source with a note. |
+| `failed` | Pele cannot draw the current source, which shows as source with a note. A diagram that throws while it draws shows a message in its place, which carries `failed` as well. |
 
 The state follows the source and the font only; it sets no timer of its own. A page that waits for `ready` or `failed` on every `[data-diagram-state]` knows each diagram is done.
 

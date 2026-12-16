@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { createPage } from '@adecore/editor/testing';
 import { renderAsync } from 'pele/lazy';
 import { act } from 'react';
@@ -7,7 +7,7 @@ import { ChatHostProvider, type ChatHost } from '../../host/host';
 import { CodeStreamingContext } from './code-streaming';
 import type { Highlighter } from './highlighter';
 import { forgetDiagramLayouts } from './mermaid';
-import { MermaidBlock } from './MermaidBlock';
+import { MermaidBlock, MermaidDiagram } from './MermaidBlock';
 
 const DIAGRAM = 'graph TD\n  A-->B';
 
@@ -424,12 +424,48 @@ test('a text Pele cannot draw fails, and the frame is not busy', async () => {
     expect(diagramState()).toEqual({ state: 'failed', busy: false });
 });
 
-test('a diagram that failed is pending again once its source changes, until the new one is drawn', async () => {
+test('a diagram that failed is pending and busy again once its source changes, without the old note, until the new one is drawn', async () => {
     await drawDiagram('graph TD\n  A-->');
     act(() => root.render(block(DIAGRAM)));
-    expect(diagramState().state).toBe('pending');
+    expect(diagramState()).toEqual({ state: 'pending', busy: true });
+    expect(page.host.textContent).not.toContain('Could not show diagram.');
     await settle();
     expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a diagram shown as its source is busy while it is pending, and not once it is ready', async () => {
+    act(() => root.render(block(DIAGRAM)));
+    const toggle = page.host.querySelector<HTMLButtonElement>('button[aria-label="Show source"]');
+    expect(toggle).not.toBeNull();
+    act(() => toggle!.click());
+    expect(page.host.querySelector('img')).toBeNull();
+    expect(diagramState()).toEqual({ state: 'pending', busy: true });
+    await settle();
+    expect(diagramState()).toEqual({ state: 'ready', busy: false });
+});
+
+test('a diagram that throws while it draws fails, and so does the message in its place', async () => {
+    const quiet = spyOn(console, 'error').mockImplementation(() => {});
+
+    globalThis.getComputedStyle = () => {
+        throw new Error('no style');
+    };
+
+    try {
+        await act(async () =>
+            root.render(
+                <ChatHostProvider host={host}>
+                    <MermaidDiagram code={DIAGRAM} />
+                </ChatHostProvider>
+            )
+        );
+
+        await settle();
+        expect(page.host.querySelector('[role="alert"]')).not.toBeNull();
+        expect(diagramState()).toEqual({ state: 'failed', busy: false });
+    } finally {
+        quiet.mockRestore();
+    }
 });
 
 test('a fence that is still being written is pending', async () => {
@@ -444,7 +480,7 @@ test('a fence that is still being written is pending', async () => {
     );
 
     await settle();
-    expect(diagramState().state).toBe('pending');
+    expect(diagramState()).toEqual({ state: 'pending', busy: true });
 });
 
 test('a diagram that leaves before its layout is done writes nothing, and its layout is ready for the next one', async () => {

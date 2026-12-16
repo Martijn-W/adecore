@@ -1,4 +1,4 @@
-import { IconButton, ScrollArea } from '@adecore/ui';
+import { ErrorBoundary, IconButton, ScrollArea } from '@adecore/ui';
 import { Code, Workflow } from 'lucide-react';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -178,11 +178,12 @@ export function MermaidBlock({ code }: { code: string }) {
     }, [code, fontFamily, fontMono, fontSize, id, streaming]);
 
     const image = drawing.state === 'drawn' && look !== null ? { ...drawing.image, svg: themedSvg(drawing.image.svg, look.colors) } : null;
-    const showsDiagram = !streaming && !source && drawing.state !== 'failed';
     const state = diagramState(drawing, streaming || look === null ? null : layoutKey(code, look.font));
+    // A failure of a source the block moved on from is no longer shown: the new one is on its way.
+    const showsDiagram = !streaming && !source && state !== 'failed';
 
     const toggle =
-        streaming || drawing.state === 'failed' ? undefined : (
+        streaming || state === 'failed' ? undefined : (
             <IconButton
                 icon={source ? Workflow : Code}
                 size="sm"
@@ -193,7 +194,7 @@ export function MermaidBlock({ code }: { code: string }) {
 
     return (
         // One tree in every state, so the code block keeps the lines it has when the fence closes.
-        <div ref={frame} data-diagram-state={state}>
+        <div ref={frame} data-diagram-state={state} aria-busy={state === 'pending' || undefined}>
             <div
                 ref={threadMenuActions([
                     toggle !== undefined && {
@@ -211,7 +212,7 @@ export function MermaidBlock({ code }: { code: string }) {
                     actions={toggle}
                     view={
                         showsDiagram ? (
-                            <ScrollArea axis="x" viewportClassName="p-3" aria-busy={state === 'pending' || undefined}>
+                            <ScrollArea axis="x" viewportClassName="p-3">
                                 {image !== null && (
                                     <img
                                         src={svgDataUrl(image.svg)}
@@ -227,7 +228,20 @@ export function MermaidBlock({ code }: { code: string }) {
                     }
                 />
             </div>
-            {drawing.state === 'failed' && <p className="m-0 mt-1 text-xs text-text-faint">{t('code.mermaid.failed')}</p>}
+            {state === 'failed' && <p className="m-0 mt-1 text-xs text-text-faint">{t('code.mermaid.failed')}</p>}
         </div>
+    );
+}
+
+const CRASHED = { 'data-diagram-state': 'failed' } as const;
+
+/* A diagram in a boundary of its own, whose message tells a page that waits on the diagram that it failed, as a source Pele cannot draw does. */
+export function MermaidDiagram({ code }: { code: string }) {
+    const { t } = useTranslation('agent-chat');
+
+    return (
+        <ErrorBoundary label={t('code.mermaid.crashed')} resetKeys={[code]} compact className="rounded-lg border border-border" fallbackData={CRASHED}>
+            <MermaidBlock code={code} />
+        </ErrorBoundary>
     );
 }
